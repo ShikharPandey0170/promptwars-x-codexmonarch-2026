@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { BrandMark } from './BrandMark';
@@ -24,6 +25,15 @@ export function DashboardSidebar({
   onSignOut: () => void;
 }) {
   const pathname = usePathname();
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') onCloseMobile();
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen, onCloseMobile]);
 
   const items: NavItem[] = [
     {
@@ -181,7 +191,12 @@ export function DashboardSidebar({
       </aside>
 
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden print:hidden">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Workspace navigation"
+          className="fixed inset-0 z-50 flex lg:hidden print:hidden"
+        >
           <div
             className="fixed inset-0 bg-[#14171A]/50 backdrop-blur-[1px]"
             onClick={onCloseMobile}

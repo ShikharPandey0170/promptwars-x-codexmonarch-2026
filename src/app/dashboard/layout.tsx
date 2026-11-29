@@ -53,6 +53,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="flex min-h-screen bg-[#F7F6F2]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-[#1B365D] focus:px-4 focus:py-2 focus:text-xs focus:font-semibold focus:text-white"
+      >
+        Skip to main content
+      </a>
       <DashboardSidebar
         profile={profile}
         mobileOpen={mobileOpen}
@@ -76,7 +82,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </button>
         </header>
 
-        <div className="flex-1">{children}</div>
+        <div id="main-content" className="flex-1">{children}</div>
       </div>
     </div>
   );

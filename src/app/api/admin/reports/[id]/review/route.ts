@@ -152,7 +152,20 @@ export async function POST(
     let updatedCount = 0;
 
     for (const doc of offersSnap.docs) {
+      if (updatedCount >= 400) break;
       const o = doc.data();
+      const offerCompany = String(o.company ?? '').toLowerCase();
+      const offerDomain = typeof o.hrEmail === 'string' ? o.hrEmail.split('@')[1]?.toLowerCase() ?? '' : '';
+      const reportRecord = txResult.report as Record<string, unknown>;
+      const targetCompany = String(reportRecord.normalizedCompany ?? '');
+      const targetDomain = typeof reportRecord.hrDomain === 'string' ? reportRecord.hrDomain : '';
+
+      // Skip unrelated offers to avoid unnecessary private/compensation subcollection reads.
+      const potentiallyMatches =
+        (targetCompany && offerCompany.includes(targetCompany)) ||
+        (targetDomain && offerDomain === targetDomain);
+      if (!potentiallyMatches) continue;
+
       const compSnap = await doc.ref.collection('private').doc('compensation').get();
       const ctc = typeof compSnap.data()?.ctc === 'number' ? compSnap.data()!.ctc : 0;
       const currency = typeof compSnap.data()?.currency === 'string' ? compSnap.data()!.currency : 'USD';

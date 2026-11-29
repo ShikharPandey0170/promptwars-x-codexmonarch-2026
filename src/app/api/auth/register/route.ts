@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { parseJsonBody } from '@/lib/api-utils';
 import { extractBearerToken } from '@/lib/auth-server';
 import { getAdminAuth, getAdminDb } from '@/lib/firebase-admin';
 import { RegisterBodySchema, UserProfileSchema } from '@/lib/schemas';
@@ -25,20 +26,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: 'Verified email is required' }, { status: 400 });
   }
 
-  let rawBody: unknown;
-  try {
-    rawBody = await request.json();
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
-  }
-
-  const parsed = RegisterBodySchema.safeParse(rawBody);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: 'Validation failed', issues: parsed.error.flatten() },
-      { status: 400 },
-    );
-  }
+  const parsed = await parseJsonBody(request, RegisterBodySchema);
+  if (!parsed.ok) return parsed.response;
 
   const userRef = getAdminDb().collection('users').doc(uid);
   const { displayName, role, companyName } = parsed.data;

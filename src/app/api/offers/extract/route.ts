@@ -3,15 +3,12 @@ import { NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth-server';
 import { extractOfferWithGemini, GeminiApiError } from '@/lib/gemini';
 import { checkRateLimit } from '@/lib/rate-limit';
-
-const MAX_FILE_BYTES = 5 * 1024 * 1024;
-const MAX_BODY_BYTES = 5 * 1024 * 1024 + 256 * 1024; // 5MB file + multipart overhead
-const ALLOWED_MIME_TYPES = new Set([
-  'application/pdf',
-  'image/png',
-  'image/jpeg',
-  'image/webp',
-]);
+import {
+  ALLOWED_MIME_TYPES,
+  MAX_BODY_BYTES,
+  MAX_FILE_BYTES,
+  matchesMagicBytes,
+} from '@/lib/upload-validation';
 
 async function readLimitedBody(request: Request, maxBytes: number): Promise<Uint8Array | null> {
   if (!request.body) return new Uint8Array(0);
@@ -31,17 +28,6 @@ async function readLimitedBody(request: Request, maxBytes: number): Promise<Uint
   }
 
   return Buffer.concat(chunks, total);
-}
-
-function matchesMagicBytes(buf: Buffer, mimeType: string): boolean {
-  if (buf.length < 12) return false;
-  if (mimeType === 'application/pdf') return buf.subarray(0, 4).toString('ascii') === '%PDF';
-  if (mimeType === 'image/png') return buf.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]));
-  if (mimeType === 'image/jpeg') return buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
-  if (mimeType === 'image/webp') {
-    return buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP';
-  }
-  return false;
 }
 
 export async function POST(request: Request) {

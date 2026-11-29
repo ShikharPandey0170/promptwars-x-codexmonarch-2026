@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth-server';
+import { findActiveConsent, type ConsentGrantRecord } from '@/lib/consent-utils';
 import { getAdminDb } from '@/lib/firebase-admin';
 
 export async function GET(
@@ -26,17 +27,16 @@ export async function GET(
   let activeGrant: { grantId: string } | null = null;
   if (!isOwner && !isAdmin && requesterEmail) {
     const grantsSnap = await db.collection('consentGrants').where('offerId', '==', id).get();
-    const nowMs = Date.now();
-    for (const doc of grantsSnap.docs) {
+    const grantRecords: ConsentGrantRecord[] = grantsSnap.docs.map((doc) => {
       const g = doc.data();
-      const emailMatch = String(g.recipientEmail ?? '').toLowerCase() === requesterEmail;
-      const notRevoked = g.revokedAt === null || g.revokedAt === undefined;
-      const notExpired = typeof g.expiresAt === 'string' && new Date(g.expiresAt).getTime() > nowMs;
-      if (emailMatch && notRevoked && notExpired) {
-        activeGrant = { grantId: g.grantId ?? doc.id };
-        break;
-      }
-    }
+      return {
+        grantId: typeof g.grantId === 'string' ? g.grantId : doc.id,
+        recipientEmail: typeof g.recipientEmail === 'string' ? g.recipientEmail : null,
+        revokedAt: typeof g.revokedAt === 'string' ? g.revokedAt : null,
+        expiresAt: typeof g.expiresAt === 'string' ? g.expiresAt : null,
+      };
+    });
+    activeGrant = findActiveConsent(grantRecords, requesterEmail);
   }
 
   const canViewCompensation = isOwner || isAdmin || activeGrant !== null;
