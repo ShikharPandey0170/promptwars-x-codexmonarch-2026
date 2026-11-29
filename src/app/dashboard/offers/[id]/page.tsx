@@ -46,16 +46,10 @@ type AuditEvent = {
   createdAt: string;
 };
 
-function strokeColor(level?: string): string {
-  if (level === 'HIGH') return '#DC2626';
-  if (level === 'MEDIUM') return '#D97706';
-  return '#059669';
-}
-
-function verdictPillColor(level?: string): string {
-  if (level === 'HIGH') return 'bg-red-50 text-red-800 ring-1 ring-red-200';
-  if (level === 'MEDIUM') return 'bg-amber-50 text-amber-800 ring-1 ring-amber-200';
-  return 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200';
+function sealClasses(level?: string): string {
+  if (level === 'HIGH') return 'border-[#9E2A2B] text-[#9E2A2B] bg-[#9E2A2B]/5';
+  if (level === 'MEDIUM') return 'border-[#B45309] text-[#B45309] bg-[#B45309]/5';
+  return 'border-[#16423C] text-[#16423C] bg-[#16423C]/5';
 }
 
 function grantStatus(grant: ConsentGrant): 'Revoked' | 'Expired' | 'Active' {
@@ -68,8 +62,8 @@ function formatExpiryCountdown(expiresAt: string): string {
   const diffMs = new Date(expiresAt).getTime() - Date.now();
   if (diffMs <= 0) return 'Expired';
   const hours = Math.floor(diffMs / 3_600_000);
-  if (hours < 24) return `${Math.max(1, hours)}h left`;
-  return `${Math.ceil(hours / 24)}d left`;
+  if (hours < 24) return `${Math.max(1, hours)}h remaining`;
+  return `${Math.ceil(hours / 24)}d remaining`;
 }
 
 export default function OfferDetailPage() {
@@ -217,11 +211,8 @@ export default function OfferDetailPage() {
   if (loading) {
     return (
       <main className="mx-auto max-w-5xl space-y-6 px-4 py-10 sm:px-6">
-        <div className="h-24 animate-pulse rounded-2xl border border-slate-200 bg-white" />
-        <div className="grid gap-6 md:grid-cols-2">
-          <div className="h-64 animate-pulse rounded-xl border border-slate-200 bg-white" />
-          <div className="h-64 animate-pulse rounded-xl border border-slate-200 bg-white" />
-        </div>
+        <div className="h-32 animate-pulse rounded-md border border-[#E5E2D9] bg-white" />
+        <div className="h-64 animate-pulse rounded-md border border-[#E5E2D9] bg-white" />
       </main>
     );
   }
@@ -229,14 +220,14 @@ export default function OfferDetailPage() {
   if (error || !offer) {
     return (
       <main className="mx-auto max-w-xl px-4 py-12">
-        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-800">
+        <div role="alert" className="rounded border border-[#9E2A2B]/30 bg-[#9E2A2B]/10 p-6 text-sm text-[#9E2A2B]">
           {error || 'Offer not found'}
         </div>
         <Link
           href="/dashboard/offers"
-          className="mt-4 inline-block text-sm font-semibold text-[#3730A3] underline underline-offset-4"
+          className="mt-4 inline-block text-sm font-medium text-[#1B365D] underline underline-offset-4"
         >
-          ← Back to My Offers
+          Back to offer ledger
         </Link>
       </main>
     );
@@ -244,224 +235,182 @@ export default function OfferDetailPage() {
 
   const score = offer.riskScore ?? 0;
   const dupCount = offer.duplicateOfferIds?.length ?? 0;
-  const circumference = 2 * Math.PI * 36;
-  const dashOffset = circumference - (score / 100) * circumference;
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <Link
-          href="/dashboard/offers"
-          className="text-sm font-semibold text-slate-600 hover:text-[#0F172A]"
-        >
-          ← Back to My Offers
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <Link href="/dashboard/offers" className="font-medium text-[#1B365D] underline underline-offset-4">
+          Back to offer ledger
         </Link>
         <div className="flex items-center gap-3">
           <Link
             href={`/dashboard/reports?offerId=${offer.offerId}`}
-            className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-800 transition hover:bg-red-100"
+            className="rounded border border-[#9E2A2B]/40 bg-[#9E2A2B]/5 px-3 py-1 font-medium text-[#9E2A2B] hover:bg-[#9E2A2B]/10"
           >
-            Report Fraud
+            Report fraud
           </Link>
-          <span className="font-mono text-xs text-slate-500">ID: {offer.offerId}</span>
+          <span className="font-mono text-[#4A5056]">Record {offer.offerId}</span>
         </div>
       </div>
 
-      <header className="mb-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-        <div className="flex flex-wrap items-start justify-between gap-4">
+      {/* Centerpiece: Archival Verification Certificate */}
+      <article className="rounded-md border border-[#CFCAC0] bg-white p-6 shadow-xs sm:p-8">
+        <header className="flex flex-wrap items-start justify-between gap-6 border-b-2 border-[#14171A] pb-6">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-[#0F172A] sm:text-3xl">
-              {offer.role} — {offer.company}
+            <p className="text-xs font-medium text-[#4A5056]">Verification certificate</p>
+            <h1 className="mt-1 font-serif text-3xl font-semibold tracking-[-0.02em] text-[#14171A]">
+              {offer.role}, {offer.company}
             </h1>
-            <p className="mt-1.5 text-sm text-slate-600">
-              {offer.candidateName ? `Candidate: ${offer.candidateName}` : 'Public Verification Certificate'}
-              {offer.location ? ` · ${offer.location}` : ''}
+            <p className="mt-1.5 text-sm text-[#4A5056]">
+              {offer.candidateName ? `Issued to ${offer.candidateName}` : 'Public verification record'}
+              {offer.location ? ` (${offer.location})` : ''}
             </p>
           </div>
-          <span
-            className={`rounded-full px-3.5 py-1 text-xs font-semibold ${verdictPillColor(offer.riskLevel)}`}
+
+          <div
+            className={`flex flex-col items-center justify-center rounded border-2 px-4 py-2.5 text-center ${sealClasses(offer.riskLevel)}`}
           >
-            {offer.verdict ?? offer.status}
-          </span>
-        </div>
-      </header>
-
-      {offer.duplicateStatus && offer.duplicateStatus !== 'UNIQUE' && (
-        <div
-          role="alert"
-          className="mb-6 rounded-xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-900"
-        >
-          <p className="font-semibold">
-            Duplicate Detection Alert:{' '}
-            {offer.duplicateStatus === 'EXACT_FILE_MATCH'
-              ? 'Exact SHA-256 file match detected'
-              : 'Matching normalized offer fingerprint detected'}
-          </p>
-          <p className="mt-1 text-rose-800">
-            Matches {dupCount > 0 ? dupCount : 'existing'} submission{dupCount === 1 ? '' : 's'} in
-            TrustOffer. Other submitters&apos; private details remain isolated.
-          </p>
-        </div>
-      )}
-
-      <div className="grid gap-6 md:grid-cols-2">
-        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-          <h2 className="text-base font-semibold text-[#0F172A]">Risk Score Breakdown</h2>
-
-          <div className="mt-5 flex items-center gap-6">
-            <div className="relative flex h-24 w-24 shrink-0 items-center justify-center">
-              <svg className="h-24 w-24 -rotate-90" viewBox="0 0 88 88" aria-hidden="true">
-                <circle cx="44" cy="44" r="36" fill="none" stroke="#E2E8F0" strokeWidth="8" />
-                <circle
-                  cx="44"
-                  cy="44"
-                  r="36"
-                  fill="none"
-                  stroke={strokeColor(offer.riskLevel)}
-                  strokeWidth="8"
-                  strokeLinecap="round"
-                  strokeDasharray={circumference}
-                  strokeDashoffset={dashOffset}
-                />
-              </svg>
-              <span className="absolute font-mono text-xl font-bold tabular-nums text-[#0F172A]">
-                {score}
-              </span>
-            </div>
-            <div className="text-xs leading-relaxed text-slate-600">
-              <p className="font-semibold text-[#0F172A]">
-                Risk Level: <span className="font-mono">{offer.riskLevel ?? 'LOW'}</span> ({score}/100)
-              </p>
-              <p className="mt-1">
-                Computed from AI red-flag extraction, HR email domain checks, and verified blacklist
-                entries.
-              </p>
-            </div>
+            <span className="font-mono text-xs font-semibold uppercase tracking-wide">
+              {offer.verdict ?? offer.status}
+            </span>
+            <span className="mt-0.5 font-mono text-xl font-bold tabular-nums">{score}/100</span>
           </div>
+        </header>
 
-          <ul className="mt-5 space-y-2 text-sm text-slate-700">
-            {(offer.riskReasons ?? ['No risk signals recorded.']).map((reason, idx) => (
-              <li
-                key={`${idx}-${reason.slice(0, 16)}`}
-                className="rounded-lg border border-slate-100 bg-slate-50 px-3.5 py-2 text-xs font-medium text-slate-800"
-              >
-                {reason}
-              </li>
-            ))}
-          </ul>
-        </section>
+        {offer.duplicateStatus && offer.duplicateStatus !== 'UNIQUE' && (
+          <div
+            role="alert"
+            className="mt-6 rounded border border-[#9E2A2B]/40 bg-[#9E2A2B]/5 px-4 py-3 text-sm text-[#9E2A2B]"
+          >
+            <p className="font-semibold">
+              {offer.duplicateStatus === 'EXACT_FILE_MATCH'
+                ? 'Exact SHA-256 file duplicate detected'
+                : 'Normalized field fingerprint duplicate detected'}
+            </p>
+            <p className="mt-0.5 text-xs">
+              Matches {dupCount > 0 ? dupCount : 'existing'} submission{dupCount === 1 ? '' : 's'} in
+              the registry. Other submitters&apos; private records remain sealed.
+            </p>
+          </div>
+        )}
 
-        <section className="space-y-6">
-          <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-            <h2 className="text-base font-semibold text-[#0F172A]">Verification Metadata</h2>
-            <dl className="mt-4 space-y-2.5 text-sm">
+        <div className="mt-6 grid gap-8 border-b border-[#E5E2D9] pb-8 md:grid-cols-2">
+          <section>
+            <h2 className="font-serif text-lg font-semibold text-[#14171A]">Risk signals</h2>
+            <ul className="mt-3 divide-y divide-[#E5E2D9] border-t border-[#E5E2D9] text-sm">
+              {(offer.riskReasons ?? ['No risk signals recorded.']).map((reason, idx) => (
+                <li key={`${idx}-${reason.slice(0, 16)}`} className="py-2.5 text-[#14171A]">
+                  {reason}
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section>
+            <h2 className="font-serif text-lg font-semibold text-[#14171A]">Metadata ledger</h2>
+            <dl className="mt-3 divide-y divide-[#E5E2D9] border-t border-[#E5E2D9] text-sm">
               {isOwner && (
                 <>
-                  <div className="flex justify-between gap-4">
-                    <dt className="text-slate-500">HR Contact</dt>
-                    <dd className="text-right font-medium text-[#0F172A]">{offer.hrName ?? '—'}</dd>
+                  <div className="flex justify-between gap-4 py-2.5">
+                    <dt className="text-[#4A5056]">HR contact</dt>
+                    <dd className="text-right font-medium text-[#14171A]">{offer.hrName ?? '—'}</dd>
                   </div>
-                  <div className="flex justify-between gap-4">
-                    <dt className="text-slate-500">HR Email</dt>
-                    <dd className="text-right font-medium text-[#0F172A]">{offer.hrEmail ?? '—'}</dd>
+                  <div className="flex justify-between gap-4 py-2.5">
+                    <dt className="text-[#4A5056]">HR email</dt>
+                    <dd className="text-right font-mono text-xs text-[#14171A]">{offer.hrEmail ?? '—'}</dd>
                   </div>
-                  <div className="flex justify-between gap-4">
-                    <dt className="text-slate-500">Document</dt>
-                    <dd className="truncate text-right font-medium text-[#0F172A]">
-                      {offer.fileName ?? 'Manual entry'}
-                    </dd>
+                  <div className="flex justify-between gap-4 py-2.5">
+                    <dt className="text-[#4A5056]">Source file</dt>
+                    <dd className="truncate text-right text-[#14171A]">{offer.fileName ?? 'Manual entry'}</dd>
                   </div>
-                  <div className="flex justify-between gap-4">
-                    <dt className="text-slate-500">File SHA-256</dt>
-                    <dd className="font-mono text-xs text-slate-700">
-                      {offer.fileHash ? `${offer.fileHash.slice(0, 16)}...` : '—'}
+                  <div className="flex justify-between gap-4 py-2.5">
+                    <dt className="text-[#4A5056]">File SHA-256</dt>
+                    <dd className="font-mono text-xs text-[#14171A]">
+                      {offer.fileHash ? `${offer.fileHash.slice(0, 18)}...` : '—'}
                     </dd>
                   </div>
                 </>
               )}
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Recorded</dt>
-                <dd className="text-right font-mono text-xs tabular-nums text-slate-700">
+              <div className="flex justify-between gap-4 py-2.5">
+                <dt className="text-[#4A5056]">Recorded at</dt>
+                <dd className="text-right font-mono text-xs tabular-nums text-[#14171A]">
                   {new Date(offer.createdAt).toLocaleString()}
                 </dd>
               </div>
             </dl>
+          </section>
+        </div>
+
+        {/* Sealed Compensation Vault */}
+        <section className="mt-6 rounded border border-[#E5E2D9] bg-[#F7F6F2] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-serif text-lg font-semibold text-[#14171A]">
+              Sealed compensation vault
+            </h2>
+            <span
+              className={`rounded border px-2.5 py-0.5 font-mono text-xs font-semibold ${
+                compensation
+                  ? 'border-[#16423C]/40 bg-[#16423C]/10 text-[#16423C]'
+                  : 'border-[#D4CFC4] bg-white text-[#4A5056]'
+              }`}
+            >
+              {compensation ? 'Unlocked' : 'Sealed'}
+            </span>
           </div>
 
-          <div
-            className={`rounded-xl border p-6 shadow-xs ${
-              compensation
-                ? 'border-emerald-200 bg-emerald-50/40'
-                : 'border-slate-200 bg-slate-100/70'
-            }`}
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold text-[#0F172A]">Private Compensation Vault</h2>
-              <span
-                className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold ${
-                  compensation
-                    ? 'bg-emerald-100 text-emerald-900'
-                    : 'bg-slate-200 text-slate-700'
-                }`}
-              >
-                {compensation ? 'UNLOCKED' : 'LOCKED'}
-              </span>
-            </div>
-
-            {compensation ? (
-              <dl className="mt-4 space-y-2.5 text-sm">
-                <div className="flex justify-between gap-4">
-                  <dt className="text-slate-600">Annual CTC</dt>
-                  <dd className="font-mono text-lg font-bold tabular-nums text-[#0F172A]">
-                    {compensation.currency} {compensation.ctc.toLocaleString()}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-4">
-                  <dt className="text-slate-600">Joining Date</dt>
-                  <dd className="font-mono text-sm tabular-nums text-[#0F172A]">
-                    {compensation.joiningDate ?? '—'}
-                  </dd>
-                </div>
-              </dl>
-            ) : (
-              <p className="mt-3 text-xs leading-relaxed text-slate-600">
-                Compensation is encrypted/isolated by default. Ask the candidate to grant consent
-                for your verified email to unlock CTC and joining date.
-              </p>
-            )}
-          </div>
+          {compensation ? (
+            <dl className="mt-4 grid gap-4 border-t border-[#E5E2D9] pt-4 sm:grid-cols-2">
+              <div>
+                <dt className="text-xs text-[#4A5056]">Annual CTC</dt>
+                <dd className="mt-0.5 font-mono text-xl font-semibold tabular-nums text-[#14171A]">
+                  {compensation.currency} {compensation.ctc.toLocaleString()}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-[#4A5056]">Joining date</dt>
+                <dd className="mt-0.5 font-mono text-base tabular-nums text-[#14171A]">
+                  {compensation.joiningDate ?? '—'}
+                </dd>
+              </div>
+            </dl>
+          ) : (
+            <p className="mt-2 text-xs leading-relaxed text-[#4A5056]">
+              Compensation details are sealed by default. Ask the candidate to grant time-bound
+              consent for your verified email address to unlock this vault.
+            </p>
+          )}
         </section>
-      </div>
+      </article>
 
       {isOwner && (
-        <section className="mt-8 rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+        <section className="mt-8 rounded-md border border-[#E5E2D9] bg-white p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-base font-semibold text-[#0F172A]">
-                Share Compensation with Consent
+              <h2 className="font-serif text-lg font-semibold text-[#14171A]">
+                Share compensation with consent
               </h2>
-              <p className="mt-0.5 text-sm text-slate-600">
+              <p className="mt-0.5 text-xs text-[#4A5056]">
                 Grant a specific HR or verifier email temporary access and revoke anytime.
               </p>
             </div>
             <button
               type="button"
               onClick={handleCopyLink}
-              className="rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+              className="rounded border border-[#D4CFC4] bg-[#F7F6F2] px-3 py-1.5 text-xs font-medium text-[#14171A] hover:border-[#1B365D]"
             >
-              {copied ? 'Copied Verification Link ✓' : 'Copy Verification Link'}
+              {copied ? 'Link copied' : 'Copy verification link'}
             </button>
           </div>
 
           {consentError && (
-            <div role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+            <div role="alert" className="mt-4 rounded border border-[#9E2A2B]/30 bg-[#9E2A2B]/10 px-3 py-2 text-sm text-[#9E2A2B]">
               {consentError}
             </div>
           )}
 
           <form onSubmit={handleGrant} className="mt-4 flex flex-col gap-3 sm:flex-row">
             <label htmlFor="recipientEmail" className="sr-only">
-              Recipient Email
+              Recipient email
             </label>
             <input
               id="recipientEmail"
@@ -470,7 +419,7 @@ export default function OfferDetailPage() {
               value={recipientEmail}
               onChange={(e) => setRecipientEmail(e.target.value)}
               placeholder="hr@company.com"
-              className="flex-1 rounded-lg border border-slate-300 px-3.5 py-2 text-sm focus:border-[#3730A3] focus:outline-none"
+              className="flex-1 rounded border border-[#D4CFC4] px-3.5 py-2 text-sm focus:border-[#1B365D] focus:outline-none"
             />
             <label htmlFor="expiresInHours" className="sr-only">
               Expiry
@@ -479,7 +428,7 @@ export default function OfferDetailPage() {
               id="expiresInHours"
               value={expiresInHours}
               onChange={(e) => setExpiresInHours(e.target.value)}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#3730A3] focus:outline-none"
+              className="rounded border border-[#D4CFC4] px-3 py-2 text-sm focus:border-[#1B365D] focus:outline-none"
             >
               <option value="24">24 hours</option>
               <option value="72">3 days (72h)</option>
@@ -489,41 +438,41 @@ export default function OfferDetailPage() {
             <button
               type="submit"
               disabled={granting}
-              className="rounded-lg bg-[#3730A3] px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-900 disabled:opacity-50"
+              className="rounded bg-[#1B365D] px-4 py-2 text-sm font-medium text-white hover:bg-[#142947] disabled:opacity-50"
             >
-              {granting ? 'Granting...' : 'Grant Access'}
+              {granting ? 'Granting...' : 'Grant access'}
             </button>
           </form>
 
           {grants.length > 0 && (
             <div className="mt-5 overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-200 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <thead className="border-b border-[#E5E2D9] text-xs font-medium text-[#4A5056]">
                   <tr>
                     <th className="py-2.5 pr-4">Recipient</th>
                     <th className="py-2.5 pr-4">Status</th>
-                    <th className="py-2.5 pr-4">Remaining</th>
+                    <th className="py-2.5 pr-4">Expiry</th>
                     <th className="py-2.5 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[#E5E2D9]">
                   {grants.map((g) => {
                     const st = grantStatus(g);
                     return (
                       <tr key={g.grantId}>
-                        <td className="py-3 pr-4 font-medium text-[#0F172A]">{g.recipientEmail}</td>
+                        <td className="py-3 pr-4 font-mono text-xs text-[#14171A]">{g.recipientEmail}</td>
                         <td className="py-3 pr-4">
                           <span
-                            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                            className={`rounded border px-2 py-0.5 text-xs font-medium ${
                               st === 'Active'
-                                ? 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200'
-                                : 'bg-slate-100 text-slate-600'
+                                ? 'border-[#16423C]/30 bg-[#16423C]/10 text-[#16423C]'
+                                : 'border-[#E5E2D9] bg-[#F7F6F2] text-[#4A5056]'
                             }`}
                           >
                             {st}
                           </span>
                         </td>
-                        <td className="py-3 pr-4 font-mono text-xs tabular-nums text-slate-600">
+                        <td className="py-3 pr-4 font-mono text-xs tabular-nums text-[#4A5056]">
                           {st === 'Active' ? formatExpiryCountdown(g.expiresAt) : '—'}
                         </td>
                         <td className="py-3 text-right">
@@ -532,12 +481,12 @@ export default function OfferDetailPage() {
                               type="button"
                               disabled={revokingId === g.grantId}
                               onClick={() => handleRevoke(g.grantId)}
-                              className="text-xs font-semibold text-red-700 hover:underline disabled:opacity-50"
+                              className="text-xs font-medium text-[#9E2A2B] underline underline-offset-4 disabled:opacity-50"
                             >
-                              {revokingId === g.grantId ? 'Revoking...' : 'Revoke'}
+                              {revokingId === g.grantId ? 'Revoking...' : 'Revoke access'}
                             </button>
                           ) : (
-                            <span className="text-xs text-slate-400">—</span>
+                            <span className="text-xs text-[#4A5056]">—</span>
                           )}
                         </td>
                       </tr>
@@ -551,13 +500,13 @@ export default function OfferDetailPage() {
       )}
 
       {isOwner && auditLogs.length > 0 && (
-        <section className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-          <h2 className="text-base font-semibold text-[#0F172A]">Offer Audit Timeline</h2>
-          <ul className="mt-3 divide-y divide-slate-100 text-sm">
+        <section className="mt-6 rounded-md border border-[#E5E2D9] bg-white p-6">
+          <h2 className="font-serif text-lg font-semibold text-[#14171A]">Offer audit timeline</h2>
+          <ul className="mt-3 divide-y divide-[#E5E2D9] text-sm">
             {auditLogs.map((log) => (
               <li key={log.logId} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                <span className="font-mono text-xs font-semibold text-[#0F172A]">{log.action}</span>
-                <span className="font-mono text-xs tabular-nums text-slate-500">
+                <span className="font-mono text-xs font-medium text-[#14171A]">{log.action}</span>
+                <span className="font-mono text-xs tabular-nums text-[#4A5056]">
                   {new Date(log.createdAt).toLocaleString()}
                 </span>
               </li>

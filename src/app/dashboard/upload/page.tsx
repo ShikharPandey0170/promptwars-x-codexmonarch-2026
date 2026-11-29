@@ -210,23 +210,25 @@ export default function UploadOfferPage() {
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-5">
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-[#E5E2D9] pb-5">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">Upload Offer Letter</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Hash, extract structured terms with Gemini 2.5 Flash, and confirm before saving.
+          <h1 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-[#14171A]">
+            Upload offer letter
+          </h1>
+          <p className="mt-1 text-sm text-[#4A5056]">
+            Compute a SHA-256 hash, extract terms with Gemini 2.5 Flash, and review before saving.
           </p>
         </div>
         <Link
           href="/dashboard/offers"
-          className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          className="rounded border border-[#D4CFC4] bg-white px-3.5 py-2 text-xs font-medium text-[#14171A] hover:border-[#1B365D]"
         >
-          View My Offers →
+          View offer ledger
         </Link>
       </div>
 
       {error && (
-        <div role="alert" className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+        <div role="alert" className="mb-6 rounded border border-[#9E2A2B]/30 bg-[#9E2A2B]/10 px-4 py-3 text-sm text-[#9E2A2B]">
           {error}
         </div>
       )}
@@ -243,18 +245,14 @@ export default function UploadOfferPage() {
           const dropped = e.dataTransfer.files?.[0] ?? null;
           if (dropped) selectFile(dropped);
         }}
-        className={`rounded-2xl border-2 border-dashed bg-white p-6 transition ${
-          dragging ? 'border-[#3730A3] bg-indigo-50/40' : 'border-slate-300'
+        className={`rounded-md border border-dashed bg-white p-6 transition ${
+          dragging ? 'border-[#1B365D] bg-[#F7F6F2]' : 'border-[#CFCAC0]'
         }`}
       >
         <div className="flex flex-col items-center justify-center text-center sm:py-4">
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
-            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-            </svg>
-          </span>
-          <label htmlFor="offerFile" className="mt-3 cursor-pointer text-sm font-semibold text-[#0F172A]">
-            Drop your offer letter here, or <span className="text-[#3730A3] underline underline-offset-4">browse</span>
+          <label htmlFor="offerFile" className="cursor-pointer text-sm font-medium text-[#14171A]">
+            Drop your offer letter here, or{' '}
+            <span className="text-[#1B365D] underline underline-offset-4">choose a file</span>
           </label>
           <input
             id="offerFile"
@@ -263,28 +261,21 @@ export default function UploadOfferPage() {
             onChange={(e) => selectFile(e.target.files?.[0] ?? null)}
             className="sr-only"
           />
-          <div className="mt-3 flex flex-wrap justify-center gap-1.5">
-            {['PDF', 'PNG', 'JPEG', 'WEBP', 'MAX 5MB'].map((tag) => (
-              <span
-                key={tag}
-                className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-medium text-slate-600"
-              >
-                {tag}
-              </span>
-            ))}
-          </div>
+          <p className="mt-2 font-mono text-xs text-[#4A5056]">
+            Accepted formats: PDF, PNG, JPEG, WEBP up to 5 MB
+          </p>
         </div>
 
         {previewUrl && file && (
-          <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4">
-            <div className="mb-3 flex items-center justify-between text-xs text-slate-600">
-              <span className="font-semibold text-[#0F172A]">{file.name}</span>
+          <div className="mt-6 rounded border border-[#E5E2D9] bg-[#F7F6F2] p-4">
+            <div className="mb-3 flex items-center justify-between text-xs text-[#4A5056]">
+              <span className="font-medium text-[#14171A]">{file.name}</span>
               <span className="font-mono tabular-nums">{Math.round(file.size / 1024)} KB</span>
             </div>
             {file.type === 'application/pdf' ? (
-              <iframe src={previewUrl} title="Offer PDF Preview" className="h-64 w-full rounded-lg border border-slate-200 bg-white" />
+              <iframe src={previewUrl} title="Offer PDF preview" className="h-64 w-full rounded border border-[#E5E2D9] bg-white" />
             ) : (
-              <img src={previewUrl} alt="Offer preview" className="mx-auto max-h-64 rounded-lg border border-slate-200 object-contain" />
+              <img src={previewUrl} alt="Offer preview" className="mx-auto max-h-64 rounded border border-[#E5E2D9] object-contain" />
             )}
           </div>
         )}
@@ -294,9 +285,9 @@ export default function UploadOfferPage() {
             type="button"
             disabled={!file || extracting}
             onClick={handleExtract}
-            className="rounded-lg bg-[#3730A3] px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-900 disabled:opacity-50"
+            className="rounded bg-[#1B365D] px-5 py-2.5 text-sm font-medium text-white transition hover:bg-[#142947] disabled:opacity-50"
           >
-            {extracting ? 'Analyzing Document...' : 'Extract with Gemini AI'}
+            {extracting ? 'Extracting terms...' : 'Extract terms with Gemini'}
           </button>
           <button
             type="button"
@@ -306,35 +297,34 @@ export default function UploadOfferPage() {
               setShowForm(true);
               setError(null);
             }}
-            className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            className="rounded border border-[#D4CFC4] bg-white px-4 py-2.5 text-sm font-medium text-[#14171A] hover:border-[#1B365D]"
           >
-            Enter Manually
+            Enter manually
           </button>
         </div>
 
         {extracting && (
-          <div className="mt-5 flex items-center justify-center gap-3 text-xs font-medium text-[#3730A3]">
-            <span className="h-2 w-2 animate-ping rounded-full bg-[#3730A3]" />
-            <span>Computing SHA-256 hash · Running Gemini 2.5 Flash structured extraction...</span>
-          </div>
+          <p className="mt-4 text-center font-mono text-xs text-[#1B365D]">
+            Computing SHA-256 hash and parsing offer fields with Gemini 2.5 Flash...
+          </p>
         )}
       </section>
 
       {showForm && (
         <div className="mt-8 grid gap-6 lg:grid-cols-12">
           <aside className="space-y-4 lg:col-span-4">
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-              <h2 className="text-sm font-semibold text-[#0F172A]">Document Integrity</h2>
+            <div className="rounded-md border border-[#E5E2D9] bg-white p-5">
+              <h2 className="font-serif text-base font-semibold text-[#14171A]">Document integrity</h2>
               <dl className="mt-3 space-y-2 text-xs">
                 <div>
-                  <dt className="text-slate-500">File SHA-256</dt>
-                  <dd className="mt-0.5 break-all font-mono text-slate-800">
+                  <dt className="text-[#4A5056]">File SHA-256</dt>
+                  <dd className="mt-0.5 break-all font-mono text-[#14171A]">
                     {fileHash ?? 'Manual entry (no file hash)'}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-slate-500">Source File</dt>
-                  <dd className="mt-0.5 truncate font-medium text-slate-800">
+                  <dt className="text-[#4A5056]">Source file</dt>
+                  <dd className="mt-0.5 truncate font-medium text-[#14171A]">
                     {fileMeta.fileName ?? 'None'}
                   </dd>
                 </div>
@@ -342,30 +332,30 @@ export default function UploadOfferPage() {
             </div>
 
             <div
-              className={`rounded-xl border p-5 shadow-xs ${
+              className={`rounded-md border p-5 ${
                 form.redFlags.length > 0
-                  ? 'border-amber-200 bg-amber-50'
-                  : 'border-emerald-200 bg-emerald-50'
+                  ? 'border-[#B45309]/40 bg-[#B45309]/5'
+                  : 'border-[#16423C]/30 bg-[#16423C]/5'
               }`}
             >
               <h2
-                className={`text-sm font-semibold ${
-                  form.redFlags.length > 0 ? 'text-amber-900' : 'text-emerald-900'
+                className={`font-serif text-base font-semibold ${
+                  form.redFlags.length > 0 ? 'text-[#B45309]' : 'text-[#16423C]'
                 }`}
               >
                 {form.redFlags.length > 0
-                  ? `AI Red Flags (${form.redFlags.length})`
-                  : 'No Immediate AI Red Flags'}
+                  ? `Extracted red flags (${form.redFlags.length})`
+                  : 'No immediate AI red flags'}
               </h2>
               {form.redFlags.length > 0 ? (
-                <ul className="mt-2 list-disc space-y-1.5 pl-4 text-xs text-amber-900">
+                <ul className="mt-2 list-disc space-y-1.5 pl-4 text-xs text-[#14171A]">
                   {form.redFlags.map((flag, i) => (
                     <li key={`${i}-${flag.slice(0, 20)}`}>{flag}</li>
                   ))}
                 </ul>
               ) : (
-                <p className="mt-1.5 text-xs text-emerald-800">
-                  Full domain, duplicate, and blacklist scoring runs automatically on Save.
+                <p className="mt-1.5 text-xs text-[#4A5056]">
+                  Full domain, duplicate, and blacklist checks run when you save.
                 </p>
               )}
             </div>
@@ -373,52 +363,54 @@ export default function UploadOfferPage() {
 
           <form
             onSubmit={handleSave}
-            className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-8"
+            className="space-y-4 rounded-md border border-[#E5E2D9] bg-white p-6 lg:col-span-8"
           >
-            <h2 className="text-lg font-semibold text-[#0F172A]">Confirm Extracted Offer Fields</h2>
+            <h2 className="font-serif text-lg font-semibold text-[#14171A]">
+              Confirm extracted offer fields
+            </h2>
 
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="company" className="block text-xs font-semibold text-slate-700">Company *</label>
+                <label htmlFor="company" className="block text-xs font-medium text-[#14171A]">Company *</label>
                 <input
                   id="company"
                   required
                   value={form.company}
                   onChange={(e) => setForm({ ...form, company: e.target.value })}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#3730A3] focus:outline-none"
+                  className="mt-1 w-full rounded border border-[#D4CFC4] px-3 py-2 text-sm focus:border-[#1B365D] focus:outline-none"
                 />
               </div>
               <div>
-                <label htmlFor="role" className="block text-xs font-semibold text-slate-700">Role *</label>
+                <label htmlFor="role" className="block text-xs font-medium text-[#14171A]">Role *</label>
                 <input
                   id="role"
                   required
                   value={form.role}
                   onChange={(e) => setForm({ ...form, role: e.target.value })}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#3730A3] focus:outline-none"
+                  className="mt-1 w-full rounded border border-[#D4CFC4] px-3 py-2 text-sm focus:border-[#1B365D] focus:outline-none"
                 />
               </div>
               <div>
-                <label htmlFor="candidateName" className="block text-xs font-semibold text-slate-700">Candidate Name *</label>
+                <label htmlFor="candidateName" className="block text-xs font-medium text-[#14171A]">Candidate name *</label>
                 <input
                   id="candidateName"
                   required
                   value={form.candidateName}
                   onChange={(e) => setForm({ ...form, candidateName: e.target.value })}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#3730A3] focus:outline-none"
+                  className="mt-1 w-full rounded border border-[#D4CFC4] px-3 py-2 text-sm focus:border-[#1B365D] focus:outline-none"
                 />
               </div>
               <div>
-                <label htmlFor="location" className="block text-xs font-semibold text-slate-700">Location</label>
+                <label htmlFor="location" className="block text-xs font-medium text-[#14171A]">Location</label>
                 <input
                   id="location"
                   value={form.location}
                   onChange={(e) => setForm({ ...form, location: e.target.value })}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#3730A3] focus:outline-none"
+                  className="mt-1 w-full rounded border border-[#D4CFC4] px-3 py-2 text-sm focus:border-[#1B365D] focus:outline-none"
                 />
               </div>
               <div>
-                <label htmlFor="ctc" className="block text-xs font-semibold text-slate-700">Annual CTC *</label>
+                <label htmlFor="ctc" className="block text-xs font-medium text-[#14171A]">Annual CTC *</label>
                 <input
                   id="ctc"
                   type="number"
@@ -427,46 +419,46 @@ export default function UploadOfferPage() {
                   required
                   value={form.ctc}
                   onChange={(e) => setForm({ ...form, ctc: e.target.value })}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm focus:border-[#3730A3] focus:outline-none"
+                  className="mt-1 w-full rounded border border-[#D4CFC4] px-3 py-2 font-mono text-sm focus:border-[#1B365D] focus:outline-none"
                 />
               </div>
               <div>
-                <label htmlFor="currency" className="block text-xs font-semibold text-slate-700">Currency *</label>
+                <label htmlFor="currency" className="block text-xs font-medium text-[#14171A]">Currency *</label>
                 <input
                   id="currency"
                   required
                   value={form.currency}
                   onChange={(e) => setForm({ ...form, currency: e.target.value })}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm focus:border-[#3730A3] focus:outline-none"
+                  className="mt-1 w-full rounded border border-[#D4CFC4] px-3 py-2 font-mono text-sm focus:border-[#1B365D] focus:outline-none"
                 />
               </div>
               <div>
-                <label htmlFor="joiningDate" className="block text-xs font-semibold text-slate-700">Joining Date</label>
+                <label htmlFor="joiningDate" className="block text-xs font-medium text-[#14171A]">Joining date</label>
                 <input
                   id="joiningDate"
                   type="date"
                   value={form.joiningDate}
                   onChange={(e) => setForm({ ...form, joiningDate: e.target.value })}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm focus:border-[#3730A3] focus:outline-none"
+                  className="mt-1 w-full rounded border border-[#D4CFC4] px-3 py-2 font-mono text-sm focus:border-[#1B365D] focus:outline-none"
                 />
               </div>
               <div>
-                <label htmlFor="hrName" className="block text-xs font-semibold text-slate-700">HR Name</label>
+                <label htmlFor="hrName" className="block text-xs font-medium text-[#14171A]">HR name</label>
                 <input
                   id="hrName"
                   value={form.hrName}
                   onChange={(e) => setForm({ ...form, hrName: e.target.value })}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#3730A3] focus:outline-none"
+                  className="mt-1 w-full rounded border border-[#D4CFC4] px-3 py-2 text-sm focus:border-[#1B365D] focus:outline-none"
                 />
               </div>
               <div className="sm:col-span-2">
-                <label htmlFor="hrEmail" className="block text-xs font-semibold text-slate-700">HR Email</label>
+                <label htmlFor="hrEmail" className="block text-xs font-medium text-[#14171A]">HR email</label>
                 <input
                   id="hrEmail"
                   type="email"
                   value={form.hrEmail}
                   onChange={(e) => setForm({ ...form, hrEmail: e.target.value })}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#3730A3] focus:outline-none"
+                  className="mt-1 w-full rounded border border-[#D4CFC4] px-3 py-2 text-sm focus:border-[#1B365D] focus:outline-none"
                 />
               </div>
             </div>
@@ -474,9 +466,9 @@ export default function UploadOfferPage() {
             <button
               type="submit"
               disabled={saving}
-              className="w-full rounded-lg bg-emerald-700 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-emerald-800 disabled:opacity-50"
+              className="w-full rounded bg-[#16423C] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#11332E] disabled:opacity-50"
             >
-              {saving ? 'Scoring & Saving Offer...' : 'Confirm, Score & Save Offer'}
+              {saving ? 'Scoring and saving offer...' : 'Save verified offer'}
             </button>
           </form>
         </div>

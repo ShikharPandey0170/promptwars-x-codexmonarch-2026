@@ -60,68 +60,70 @@ export default function AuditLogPage() {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-5">
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-[#E5E2D9] pb-5">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">Immutable Audit Ledger</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Append-only log of offer uploads, risk scoring, consent grants, revocations, and compensation views.
+          <h1 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-[#14171A]">
+            Audit ledger
+          </h1>
+          <p className="mt-1 text-sm text-[#4A5056]">
+            Append-only log of uploads, risk scoring, consent grants, revocations, and compensation views.
           </p>
         </div>
-        <span className="rounded-full bg-slate-100 px-3 py-1 font-mono text-xs font-semibold tabular-nums text-slate-700">
-          {loading ? '—' : `${logs.length} Events`}
+        <span className="rounded border border-[#E5E2D9] bg-white px-3 py-1 font-mono text-xs tabular-nums text-[#14171A]">
+          {loading ? '—' : `${logs.length} events`}
         </span>
       </div>
 
       {error && (
-        <div role="alert" className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+        <div role="alert" className="mb-6 rounded border border-[#9E2A2B]/30 bg-[#9E2A2B]/10 px-4 py-3 text-sm text-[#9E2A2B]">
           {error}
         </div>
       )}
 
       {loading ? (
-        <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-5">
+        <div className="space-y-3 rounded-md border border-[#E5E2D9] bg-white p-5">
           {[1, 2, 3, 4].map((n) => (
-            <div key={n} className="h-10 animate-pulse rounded-lg bg-slate-100" />
+            <div key={n} className="h-10 animate-pulse rounded bg-[#F7F6F2]" />
           ))}
         </div>
       ) : logs.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-12 text-center text-sm text-slate-600">
+        <div className="rounded-md border border-dashed border-[#D4CFC4] bg-white p-12 text-center text-sm text-[#4A5056]">
           No audit events recorded yet.
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-xs">
+        <div className="overflow-x-auto rounded-md border border-[#E5E2D9] bg-white">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <thead className="border-b border-[#E5E2D9] bg-[#F7F6F2] text-xs font-medium text-[#4A5056]">
               <tr>
-                <th className="px-4 py-3.5">Timestamp</th>
-                <th className="px-4 py-3.5">Action</th>
-                <th className="px-4 py-3.5">Actor Role</th>
-                <th className="px-4 py-3.5">Target</th>
-                <th className="px-4 py-3.5">Metadata</th>
+                <th className="px-4 py-3">Timestamp</th>
+                <th className="px-4 py-3">Action</th>
+                <th className="px-4 py-3">Actor role</th>
+                <th className="px-4 py-3">Target</th>
+                <th className="px-4 py-3">Metadata</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#E5E2D9]">
               {logs.map((log) => (
-                <tr key={log.logId} className="transition hover:bg-slate-50/80">
-                  <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs tabular-nums text-slate-600">
+                <tr key={log.logId} className="transition hover:bg-[#F7F6F2]/60">
+                  <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-[#4A5056]">
                     {new Date(log.createdAt).toLocaleString()}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs font-semibold text-[#0F172A]">
+                  <td className="whitespace-nowrap px-4 py-3 font-mono text-xs font-medium text-[#14171A]">
                     {log.action}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs text-slate-700">
+                  <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-[#4A5056]">
                     {log.actorRole ?? '—'}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3.5 font-mono text-xs text-[#3730A3]">
+                  <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-[#1B365D]">
                     {log.targetId && log.targetType === 'OFFER' ? (
-                      <Link href={`/dashboard/offers/${log.targetId}`} className="hover:underline">
+                      <Link href={`/dashboard/offers/${log.targetId}`} className="underline underline-offset-4">
                         {log.targetId.slice(0, 12)}...
                       </Link>
                     ) : (
-                      <span className="text-slate-600">{log.targetId ?? '—'}</span>
+                      <span className="text-[#4A5056]">{log.targetId ?? '—'}</span>
                     )}
                   </td>
-                  <td className="px-4 py-3.5 font-mono text-xs text-slate-600">
+                  <td className="px-4 py-3 font-mono text-xs text-[#4A5056]">
                     {log.metadata ? JSON.stringify(log.metadata) : '—'}
                   </td>
                 </tr>

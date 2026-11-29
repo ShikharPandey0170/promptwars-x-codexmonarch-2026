@@ -10,28 +10,10 @@ import {
 } from 'firebase/auth';
 import { getClientAuth } from '@/lib/firebase-client';
 
-const TRUST_SIGNALS = [
-  {
-    label: 'SHA-256 Deduplication',
-    detail: 'Exact file-hash and normalized offer fingerprinting catch recycled letters.',
-  },
-  {
-    label: 'Gemini 2.5 Extraction',
-    detail: 'Server-side structured parsing surfaces hidden fee demands and domain mismatches.',
-  },
-  {
-    label: 'Zero-Leak Consent',
-    detail: 'Compensation stays isolated by default; grant and revoke access per email with expiry.',
-  },
-  {
-    label: 'Public Blacklist',
-    detail: 'Moderator-verified fraud reports feed a searchable registry and boost risk scores.',
-  },
-];
-
 export default function HomePage() {
   const router = useRouter();
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
+  const [sampleMode, setSampleMode] = useState<'genuine' | 'flagged'>('genuine');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
@@ -104,24 +86,25 @@ export default function HomePage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC]">
-      <header className="border-b border-slate-200/80 bg-white">
+    <div className="min-h-screen bg-[#F7F6F2]">
+      <header className="border-b border-[#E5E2D9] bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
-          <div className="flex items-center gap-2.5 text-base font-bold tracking-tight text-[#0F172A]">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#1E293B] text-white">
-              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+          <div className="flex items-center gap-2.5">
+            <span className="flex h-7 w-7 items-center justify-center rounded border border-[#1B365D] bg-[#1B365D] text-white">
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l7 3v6c0 5-3.5 8.5-7 9.5-3.5-1-7-4.5-7-9.5V6l7-3z" />
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9.5 12l2 2 3.5-3.5" />
               </svg>
             </span>
-            <span>TrustOffer</span>
+            <span className="font-serif text-xl font-semibold tracking-tight text-[#14171A]">
+              TrustOffer
+            </span>
           </div>
           <Link
             href="/blacklist"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#3730A3]"
+            className="rounded border border-[#E5E2D9] bg-[#F7F6F2] px-3.5 py-1.5 text-xs font-medium text-[#14171A] transition hover:border-[#1B365D] focus:outline-none focus:ring-2 focus:ring-[#1B365D]"
           >
-            Explore Public Blacklist
-            <span aria-hidden="true">→</span>
+            Public blacklist
           </Link>
         </div>
       </header>
@@ -130,61 +113,118 @@ export default function HomePage() {
         <div className="grid items-start gap-12 lg:grid-cols-12">
           <section className="space-y-8 lg:col-span-7">
             <div className="space-y-4">
-              <h1 className="text-4xl font-bold tracking-[-0.03em] text-[#0F172A] sm:text-5xl">
-                Verify recruitment offers before you trust them.
+              <h1 className="max-w-xl font-serif text-4xl font-semibold leading-[1.12] tracking-[-0.02em] text-[#14171A] sm:text-5xl">
+                Check an offer letter before you pay a rupee or sign a contract.
               </h1>
-              <p className="max-w-xl text-base leading-relaxed text-slate-600">
-                A consent-first verification ledger for candidates, HR teams, and platform
-                moderators. Detect forged or duplicate offer letters, keep compensation private by
-                default, and hold bad actors accountable.
+              <p className="max-w-xl text-base leading-relaxed text-[#4A5056]">
+                TrustOffer hashes your employment offer, checks HR domains and fee demands with
+                Gemini 2.5 Flash, isolates compensation behind time-bound consent, and maintains a
+                moderator-verified fraud blacklist.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              <Link
-                href="/blacklist"
-                className="inline-flex items-center gap-2 rounded-lg bg-[#1E293B] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-[#3730A3] focus:ring-offset-2"
-              >
-                Explore Public Blacklist
-                <span aria-hidden="true">→</span>
-              </Link>
-              <span className="font-mono text-xs text-slate-500">
-                Server-verified · Append-only audit trail
-              </span>
+            <div className="rounded-md border border-[#E5E2D9] bg-white p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E2D9] pb-4">
+                <div>
+                  <p className="font-serif text-lg font-semibold text-[#14171A]">
+                    Sample verification certificate
+                  </p>
+                  <p className="text-xs text-[#4A5056]">
+                    Inspect how TrustOffer scores genuine versus fraudulent offers.
+                  </p>
+                </div>
+                <div className="flex rounded border border-[#E5E2D9] bg-[#F7F6F2] p-0.5 text-xs font-medium">
+                  <button
+                    type="button"
+                    onClick={() => setSampleMode('genuine')}
+                    className={`rounded px-2.5 py-1 transition ${
+                      sampleMode === 'genuine'
+                        ? 'bg-white text-[#16423C] shadow-2xs'
+                        : 'text-[#4A5056] hover:text-[#14171A]'
+                    }`}
+                  >
+                    Likely Genuine
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSampleMode('flagged')}
+                    className={`rounded px-2.5 py-1 transition ${
+                      sampleMode === 'flagged'
+                        ? 'bg-white text-[#9E2A2B] shadow-2xs'
+                        : 'text-[#4A5056] hover:text-[#14171A]'
+                    }`}
+                  >
+                    Likely Fake
+                  </button>
+                </div>
+              </div>
+
+              {sampleMode === 'genuine' ? (
+                <div className="mt-4 space-y-3 text-sm">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="font-serif text-base font-semibold text-[#14171A]">
+                      Software Engineer, Stripe
+                    </span>
+                    <span className="rounded border border-[#16423C]/30 bg-[#16423C]/10 px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-[#16423C]">
+                      Risk 0/100 · Likely Genuine
+                    </span>
+                  </div>
+                  <dl className="grid gap-2 border-t border-[#E5E2D9] pt-3 text-xs sm:grid-cols-2">
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-[#4A5056]">HR domain</dt>
+                      <dd className="font-mono text-[#14171A]">stripe.com (verified)</dd>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <dt className="text-[#4A5056]">Compensation</dt>
+                      <dd className="font-mono text-[#16423C]">Sealed vault (consent-only)</dd>
+                    </div>
+                  </dl>
+                </div>
+              ) : (
+                <div className="mt-4 space-y-3 text-sm">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="font-serif text-base font-semibold text-[#14171A]">
+                      Cloud Associate, Apex Global Solutions
+                    </span>
+                    <span className="rounded border border-[#9E2A2B]/30 bg-[#9E2A2B]/10 px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-[#9E2A2B]">
+                      Risk 95/100 · Likely Fake
+                    </span>
+                  </div>
+                  <ul className="space-y-1 border-t border-[#E5E2D9] pt-3 text-xs text-[#9E2A2B]">
+                    <li>Requests INR 4,500 refundable laptop security deposit</li>
+                    <li>HR email uses free webmail domain (gmail.com)</li>
+                  </ul>
+                </div>
+              )}
             </div>
 
-            <dl className="grid gap-4 pt-2 sm:grid-cols-2">
-              {TRUST_SIGNALS.map((item) => (
-                <div
-                  key={item.label}
-                  className="rounded-xl border border-slate-200/90 bg-white p-5 shadow-xs"
-                >
-                  <dt className="flex items-center gap-2 text-sm font-semibold text-[#0F172A]">
-                    <span className="h-2 w-2 rounded-full bg-[#3730A3]" />
-                    {item.label}
-                  </dt>
-                  <dd className="mt-1.5 text-xs leading-relaxed text-slate-600">{item.detail}</dd>
-                </div>
-              ))}
-            </dl>
+            <div className="flex flex-wrap items-center gap-4 text-xs text-[#4A5056]">
+              <Link
+                href="/blacklist"
+                className="font-semibold text-[#1B365D] underline underline-offset-4 hover:text-[#14171A]"
+              >
+                Search the public fraud blacklist
+              </Link>
+              <span>SHA-256 deduplication and append-only audit logs enabled.</span>
+            </div>
           </section>
 
           <section className="lg:col-span-5">
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
-              <div className="mb-6 flex rounded-xl bg-slate-100 p-1 text-sm font-semibold">
+            <div className="rounded-md border border-[#E5E2D9] bg-white p-6 sm:p-7">
+              <div className="mb-6 flex border-b border-[#E5E2D9] text-sm font-medium">
                 <button
                   type="button"
                   onClick={() => {
                     setMode('signin');
                     setError(null);
                   }}
-                  className={`flex-1 rounded-lg py-2 transition ${
+                  className={`border-b-2 pb-2.5 pr-4 transition ${
                     mode === 'signin'
-                      ? 'bg-white text-[#0F172A] shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'border-[#1B365D] text-[#14171A]'
+                      : 'border-transparent text-[#4A5056] hover:text-[#14171A]'
                   }`}
                 >
-                  Sign In
+                  Sign in
                 </button>
                 <button
                   type="button"
@@ -192,20 +232,20 @@ export default function HomePage() {
                     setMode('signup');
                     setError(null);
                   }}
-                  className={`flex-1 rounded-lg py-2 transition ${
+                  className={`border-b-2 px-4 pb-2.5 transition ${
                     mode === 'signup'
-                      ? 'bg-white text-[#0F172A] shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'border-[#1B365D] text-[#14171A]'
+                      : 'border-transparent text-[#4A5056] hover:text-[#14171A]'
                   }`}
                 >
-                  Create Account
+                  Create account
                 </button>
               </div>
 
               {error && (
                 <div
                   role="alert"
-                  className="mb-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-800"
+                  className="mb-4 rounded border border-[#9E2A2B]/30 bg-[#9E2A2B]/10 px-3.5 py-2.5 text-sm text-[#9E2A2B]"
                 >
                   {error}
                 </div>
@@ -215,8 +255,8 @@ export default function HomePage() {
                 {mode === 'signup' && (
                   <>
                     <div>
-                      <label htmlFor="displayName" className="block text-xs font-semibold text-slate-700">
-                        Full Name
+                      <label htmlFor="displayName" className="block text-xs font-medium text-[#14171A]">
+                        Full name
                       </label>
                       <input
                         id="displayName"
@@ -224,26 +264,26 @@ export default function HomePage() {
                         required
                         value={displayName}
                         onChange={(e) => setDisplayName(e.target.value)}
-                        className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-[#0F172A] placeholder:text-slate-400 focus:border-[#3730A3] focus:outline-none focus:ring-2 focus:ring-[#3730A3]/20"
+                        className="mt-1.5 w-full rounded border border-[#D4CFC4] bg-white px-3.5 py-2 text-sm text-[#14171A] placeholder:text-[#78756E] focus:border-[#1B365D] focus:outline-none focus:ring-2 focus:ring-[#1B365D]/20"
                         placeholder="Alex Rivera"
                       />
                     </div>
 
                     <div>
-                      <span className="block text-xs font-semibold text-slate-700">Account Role</span>
-                      <div className="mt-1.5 grid grid-cols-2 gap-2" role="group" aria-label="Account Role">
+                      <span className="block text-xs font-medium text-[#14171A]">Account role</span>
+                      <div className="mt-1.5 grid grid-cols-2 gap-2" role="group" aria-label="Account role">
                         {(['CANDIDATE', 'HR'] as const).map((r) => (
                           <button
                             key={r}
                             type="button"
                             onClick={() => setRole(r)}
-                            className={`rounded-lg border px-3 py-2 text-xs font-semibold transition ${
+                            className={`rounded border px-3 py-2 text-xs font-medium transition ${
                               role === r
-                                ? 'border-[#3730A3] bg-indigo-50 text-[#3730A3]'
-                                : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                                ? 'border-[#1B365D] bg-[#1B365D] text-white'
+                                : 'border-[#D4CFC4] bg-[#F7F6F2] text-[#14171A] hover:border-[#1B365D]'
                             }`}
                           >
-                            {r === 'CANDIDATE' ? 'Candidate' : 'HR Verifier'}
+                            {r === 'CANDIDATE' ? 'Candidate' : 'HR verifier'}
                           </button>
                         ))}
                       </div>
@@ -251,8 +291,8 @@ export default function HomePage() {
 
                     {role === 'HR' && (
                       <div>
-                        <label htmlFor="companyName" className="block text-xs font-semibold text-slate-700">
-                          Organization Name
+                        <label htmlFor="companyName" className="block text-xs font-medium text-[#14171A]">
+                          Organization name
                         </label>
                         <input
                           id="companyName"
@@ -260,8 +300,8 @@ export default function HomePage() {
                           required
                           value={companyName}
                           onChange={(e) => setCompanyName(e.target.value)}
-                          className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-[#0F172A] placeholder:text-slate-400 focus:border-[#3730A3] focus:outline-none focus:ring-2 focus:ring-[#3730A3]/20"
-                          placeholder="Acme Corp"
+                          className="mt-1.5 w-full rounded border border-[#D4CFC4] bg-white px-3.5 py-2 text-sm text-[#14171A] placeholder:text-[#78756E] focus:border-[#1B365D] focus:outline-none focus:ring-2 focus:ring-[#1B365D]/20"
+                          placeholder="Stripe"
                         />
                       </div>
                     )}
@@ -269,8 +309,8 @@ export default function HomePage() {
                 )}
 
                 <div>
-                  <label htmlFor="email" className="block text-xs font-semibold text-slate-700">
-                    Email Address
+                  <label htmlFor="email" className="block text-xs font-medium text-[#14171A]">
+                    Email address
                   </label>
                   <input
                     id="email"
@@ -278,13 +318,13 @@ export default function HomePage() {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-[#0F172A] placeholder:text-slate-400 focus:border-[#3730A3] focus:outline-none focus:ring-2 focus:ring-[#3730A3]/20"
+                    className="mt-1.5 w-full rounded border border-[#D4CFC4] bg-white px-3.5 py-2 text-sm text-[#14171A] placeholder:text-[#78756E] focus:border-[#1B365D] focus:outline-none focus:ring-2 focus:ring-[#1B365D]/20"
                     placeholder="you@company.com"
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="password" className="block text-xs font-semibold text-slate-700">
+                  <label htmlFor="password" className="block text-xs font-medium text-[#14171A]">
                     Password
                   </label>
                   <input
@@ -294,46 +334,46 @@ export default function HomePage() {
                     minLength={6}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="mt-1.5 w-full rounded-lg border border-slate-300 px-3.5 py-2 text-sm text-[#0F172A] placeholder:text-slate-400 focus:border-[#3730A3] focus:outline-none focus:ring-2 focus:ring-[#3730A3]/20"
-                    placeholder="••••••••"
+                    className="mt-1.5 w-full rounded border border-[#D4CFC4] bg-white px-3.5 py-2 text-sm text-[#14171A] placeholder:text-[#78756E] focus:border-[#1B365D] focus:outline-none focus:ring-2 focus:ring-[#1B365D]/20"
+                    placeholder="Minimum 6 characters"
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full rounded-lg bg-[#3730A3] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-900 focus:outline-none focus:ring-2 focus:ring-[#3730A3] focus:ring-offset-2 disabled:opacity-50"
+                  className="w-full rounded bg-[#1B365D] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#142947] focus:outline-none focus:ring-2 focus:ring-[#1B365D] focus:ring-offset-2 disabled:opacity-50"
                 >
-                  {loading ? 'Authenticating...' : mode === 'signin' ? 'Sign In' : 'Create Account'}
+                  {loading ? 'Authenticating...' : mode === 'signin' ? 'Sign in' : 'Create account'}
                 </button>
               </form>
             </div>
 
-            <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-              <p className="text-xs font-semibold text-[#0F172A]">
-                Quick Demo Credentials (for seeded environments)
+            <div className="mt-4 rounded-md border border-[#E5E2D9] bg-white p-4">
+              <p className="text-xs font-medium text-[#14171A]">
+                Seeded demo accounts
               </p>
               <div className="mt-2.5 grid grid-cols-3 gap-2">
                 <button
                   type="button"
                   onClick={() => fillDemo('candidate.demo@trustoffer.local', 'DemoPass123!')}
-                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-[#3730A3] hover:text-[#3730A3]"
+                  className="rounded border border-[#D4CFC4] bg-[#F7F6F2] px-2.5 py-1.5 text-xs font-medium text-[#14171A] transition hover:border-[#1B365D]"
                 >
-                  Fill Candidate
+                  Candidate
                 </button>
                 <button
                   type="button"
                   onClick={() => fillDemo('hr.demo@trustoffer.local', 'DemoPass123!')}
-                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-[#3730A3] hover:text-[#3730A3]"
+                  className="rounded border border-[#D4CFC4] bg-[#F7F6F2] px-2.5 py-1.5 text-xs font-medium text-[#14171A] transition hover:border-[#1B365D]"
                 >
-                  Fill HR
+                  HR verifier
                 </button>
                 <button
                   type="button"
                   onClick={() => fillDemo('admin@promptwars.local', 'AdminPassword123!')}
-                  className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-[#3730A3] hover:text-[#3730A3]"
+                  className="rounded border border-[#D4CFC4] bg-[#F7F6F2] px-2.5 py-1.5 text-xs font-medium text-[#14171A] transition hover:border-[#1B365D]"
                 >
-                  Fill Admin
+                  Moderator
                 </button>
               </div>
             </div>

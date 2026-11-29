@@ -19,9 +19,9 @@ type FraudReportItem = {
 };
 
 function statusBadge(status: FraudReportItem['status']): string {
-  if (status === 'APPROVED') return 'bg-red-50 text-red-800 ring-1 ring-red-200';
-  if (status === 'REJECTED') return 'bg-slate-100 text-slate-700 ring-1 ring-slate-200';
-  return 'bg-amber-50 text-amber-800 ring-1 ring-amber-200';
+  if (status === 'APPROVED') return 'border-[#9E2A2B]/30 bg-[#9E2A2B]/10 text-[#9E2A2B]';
+  if (status === 'REJECTED') return 'border-[#E5E2D9] bg-[#F7F6F2] text-[#4A5056]';
+  return 'border-[#B45309]/30 bg-[#B45309]/10 text-[#B45309]';
 }
 
 function ReportsContent() {
@@ -140,38 +140,40 @@ function ReportsContent() {
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-      <div className="mb-8 border-b border-slate-200 pb-5">
-        <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">Fraud Reports</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Submit evidence-backed reports against fake recruiters. Moderator-approved reports update the public blacklist.
+      <div className="mb-8 border-b border-[#E5E2D9] pb-5">
+        <h1 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-[#14171A]">
+          Fraud reports
+        </h1>
+        <p className="mt-1 text-sm text-[#4A5056]">
+          Submit evidence-backed reports against fake recruiters. Approved reports update the public blacklist.
         </p>
       </div>
 
       {error && (
-        <div role="alert" className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+        <div role="alert" className="mb-6 rounded border border-[#9E2A2B]/30 bg-[#9E2A2B]/10 px-4 py-3 text-sm text-[#9E2A2B]">
           {error}
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="mb-10 space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-        <h2 className="text-base font-semibold text-[#0F172A]">Submit a Fraud Report</h2>
+      <form onSubmit={handleSubmit} className="mb-10 space-y-4 rounded-md border border-[#E5E2D9] bg-white p-6">
+        <h2 className="font-serif text-lg font-semibold text-[#14171A]">Submit a fraud report</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="companyName" className="block text-xs font-semibold text-slate-700">
-              Company / Entity Name *
+            <label htmlFor="companyName" className="block text-xs font-medium text-[#14171A]">
+              Company or entity name *
             </label>
             <input
               id="companyName"
               required
               value={companyName}
               onChange={(e) => setCompanyName(e.target.value)}
-              placeholder="FakeTech Solutions"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#3730A3] focus:outline-none"
+              placeholder="Apex Global Solutions"
+              className="mt-1 w-full rounded border border-[#D4CFC4] px-3 py-2 text-sm focus:border-[#1B365D] focus:outline-none"
             />
           </div>
           <div>
-            <label htmlFor="hrEmail" className="block text-xs font-semibold text-slate-700">
-              Recruiter / HR Email
+            <label htmlFor="hrEmail" className="block text-xs font-medium text-[#14171A]">
+              Recruiter or HR email
             </label>
             <input
               id="hrEmail"
@@ -179,42 +181,42 @@ function ReportsContent() {
               value={hrEmail}
               onChange={(e) => setHrEmail(e.target.value)}
               placeholder="recruiter@example.com"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#3730A3] focus:outline-none"
+              className="mt-1 w-full rounded border border-[#D4CFC4] px-3 py-2 text-sm focus:border-[#1B365D] focus:outline-none"
             />
           </div>
           <div>
-            <label htmlFor="reasonCategory" className="block text-xs font-semibold text-slate-700">
+            <label htmlFor="reasonCategory" className="block text-xs font-medium text-[#14171A]">
               Category *
             </label>
             <select
               id="reasonCategory"
               value={reasonCategory}
               onChange={(e) => setReasonCategory(e.target.value as typeof reasonCategory)}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#3730A3] focus:outline-none"
+              className="mt-1 w-full rounded border border-[#D4CFC4] px-3 py-2 text-sm focus:border-[#1B365D] focus:outline-none"
             >
-              <option value="SECURITY_DEPOSIT_FEE">Security Deposit / Fee Request</option>
-              <option value="FAKE_DOMAIN_IMPERSONATION">Fake Domain / Impersonation</option>
-              <option value="FORGED_LETTER">Forged Offer Letter</option>
-              <option value="OTHER">Other Fraud</option>
+              <option value="SECURITY_DEPOSIT_FEE">Security deposit or fee request</option>
+              <option value="FAKE_DOMAIN_IMPERSONATION">Fake domain impersonation</option>
+              <option value="FORGED_LETTER">Forged offer letter</option>
+              <option value="OTHER">Other fraud</option>
             </select>
           </div>
           <div>
-            <label htmlFor="offerId" className="block text-xs font-semibold text-slate-700">
-              Related Offer ID (optional)
+            <label htmlFor="offerId" className="block text-xs font-medium text-[#14171A]">
+              Related offer ID (optional)
             </label>
             <input
               id="offerId"
               value={offerId}
               onChange={(e) => setOfferId(e.target.value)}
-              placeholder="Auto-filled if reporting an offer"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm focus:border-[#3730A3] focus:outline-none"
+              placeholder="Auto-filled when reporting an offer"
+              className="mt-1 w-full rounded border border-[#D4CFC4] px-3 py-2 font-mono text-sm focus:border-[#1B365D] focus:outline-none"
             />
           </div>
         </div>
 
         <div>
-          <label htmlFor="description" className="block text-xs font-semibold text-slate-700">
-            Incident Description *
+          <label htmlFor="description" className="block text-xs font-medium text-[#14171A]">
+            Incident description *
           </label>
           <textarea
             id="description"
@@ -223,14 +225,14 @@ function ReportsContent() {
             rows={3}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Describe what happened (e.g., asked for a refundable laptop deposit via UPI)."
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#3730A3] focus:outline-none"
+            placeholder="Describe what happened (for example, asked for a refundable laptop deposit via UPI)."
+            className="mt-1 w-full rounded border border-[#D4CFC4] px-3 py-2 text-sm focus:border-[#1B365D] focus:outline-none"
           />
         </div>
 
         <div>
-          <label htmlFor="evidenceSummary" className="block text-xs font-semibold text-slate-700">
-            Mandatory Evidence Summary *
+          <label htmlFor="evidenceSummary" className="block text-xs font-medium text-[#14171A]">
+            Mandatory evidence summary *
           </label>
           <textarea
             id="evidenceSummary"
@@ -240,30 +242,30 @@ function ReportsContent() {
             value={evidenceSummary}
             onChange={(e) => setEvidenceSummary(e.target.value)}
             placeholder="Email headers, payment request message, domain mismatch, or offer SHA-256 reference."
-            className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#3730A3] focus:outline-none"
+            className="mt-1 w-full rounded border border-[#D4CFC4] px-3 py-2 text-sm focus:border-[#1B365D] focus:outline-none"
           />
         </div>
 
         <button
           type="submit"
           disabled={submitting}
-          className="rounded-lg bg-red-700 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-red-800 disabled:opacity-50"
+          className="rounded bg-[#9E2A2B] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-[#7F2122] disabled:opacity-50"
         >
-          {submitting ? 'Submitting Report...' : 'Submit Fraud Report'}
+          {submitting ? 'Submitting report...' : 'Submit fraud report'}
         </button>
       </form>
 
       <section>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold text-[#0F172A]">Submitted Reports</h2>
-          <div className="flex rounded-lg border border-slate-200 bg-white p-1 text-xs font-semibold">
+          <h2 className="font-serif text-xl font-semibold text-[#14171A]">Submitted reports</h2>
+          <div className="flex rounded border border-[#E5E2D9] bg-white p-0.5 text-xs font-medium">
             {(['ALL', 'PENDING', 'APPROVED', 'REJECTED'] as const).map((tab) => (
               <button
                 key={tab}
                 type="button"
                 onClick={() => setFilter(tab)}
-                className={`rounded-md px-2.5 py-1 transition ${
-                  filter === tab ? 'bg-[#1E293B] text-white' : 'text-slate-600 hover:text-slate-900'
+                className={`rounded px-2.5 py-1 transition ${
+                  filter === tab ? 'bg-[#1B365D] text-white' : 'text-[#4A5056] hover:text-[#14171A]'
                 }`}
               >
                 {tab}
@@ -275,33 +277,33 @@ function ReportsContent() {
         {loading ? (
           <div className="space-y-3">
             {[1, 2].map((n) => (
-              <div key={n} className="h-24 animate-pulse rounded-xl border border-slate-200 bg-white" />
+              <div key={n} className="h-24 animate-pulse rounded-md border border-[#E5E2D9] bg-white" />
             ))}
           </div>
         ) : visibleReports.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-600">
+          <div className="rounded-md border border-dashed border-[#D4CFC4] bg-white p-10 text-center text-sm text-[#4A5056]">
             No fraud reports match this filter.
           </div>
         ) : (
-          <div className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+          <div className="divide-y divide-[#E5E2D9] rounded-md border border-[#E5E2D9] bg-white">
             {visibleReports.map((r) => (
               <div key={r.reportId} className="p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 className="font-semibold text-[#0F172A]">{r.companyName}</h3>
-                    <p className="font-mono text-xs text-slate-500">
-                      {r.reasonCategory} · {new Date(r.createdAt).toLocaleString()}
+                    <h3 className="font-medium text-[#14171A]">{r.companyName}</h3>
+                    <p className="font-mono text-xs text-[#4A5056]">
+                      {r.reasonCategory} ({new Date(r.createdAt).toLocaleString()})
                     </p>
                   </div>
-                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusBadge(r.status)}`}>
+                  <span className={`rounded border px-2.5 py-0.5 text-xs font-medium ${statusBadge(r.status)}`}>
                     {r.status}
                   </span>
                 </div>
-                <p className="mt-2.5 text-sm text-slate-700">{r.description}</p>
-                <p className="mt-1.5 font-mono text-xs text-slate-500">Evidence: {r.evidenceSummary}</p>
+                <p className="mt-2.5 text-sm text-[#14171A]">{r.description}</p>
+                <p className="mt-1.5 font-mono text-xs text-[#4A5056]">Evidence: {r.evidenceSummary}</p>
                 {r.adminNotes && (
-                  <p className="mt-2.5 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700">
-                    <strong>Moderator Notes:</strong> {r.adminNotes}
+                  <p className="mt-2.5 rounded border border-[#E5E2D9] bg-[#F7F6F2] px-3 py-2 text-xs text-[#14171A]">
+                    Moderator notes: {r.adminNotes}
                   </p>
                 )}
               </div>
@@ -315,7 +317,7 @@ function ReportsContent() {
 
 export default function ReportsPage() {
   return (
-    <Suspense fallback={<div className="mx-auto max-w-5xl p-10"><div className="h-40 animate-pulse rounded-xl bg-white" /></div>}>
+    <Suspense fallback={<div className="mx-auto max-w-5xl p-10"><div className="h-40 animate-pulse rounded-md bg-white" /></div>}>
       <ReportsContent />
     </Suspense>
   );

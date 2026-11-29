@@ -52,30 +52,30 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const navLinks = [
     { href: '/dashboard', label: 'Overview' },
-    { href: '/dashboard/upload', label: 'Upload Offer' },
-    { href: '/dashboard/offers', label: 'My Offers' },
-    { href: '/dashboard/reports', label: 'Fraud Reports' },
-    { href: '/dashboard/audit', label: 'Audit Ledger' },
+    { href: '/dashboard/upload', label: 'Upload offer' },
+    { href: '/dashboard/offers', label: 'My offers' },
+    { href: '/dashboard/reports', label: 'Fraud reports' },
+    { href: '/dashboard/audit', label: 'Audit ledger' },
     { href: '/blacklist', label: 'Blacklist' },
-    ...(profile?.role === 'ADMIN' ? [{ href: '/dashboard/admin', label: 'Admin Queue', isAdmin: true }] : []),
+    ...(profile?.role === 'ADMIN' ? [{ href: '/dashboard/admin', label: 'Moderation queue' }] : []),
   ];
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC]">
-      <header className="sticky top-0 z-30 border-b border-slate-200/90 bg-white/95 backdrop-blur-sm">
+    <div className="min-h-screen bg-[#F7F6F2]">
+      <header className="sticky top-0 z-30 border-b border-[#E5E2D9] bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-6">
             <Link
               href="/dashboard"
-              className="flex items-center gap-2.5 text-base font-bold tracking-tight text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#3730A3] focus:ring-offset-2 rounded-md"
+              className="flex items-center gap-2 rounded focus:outline-none focus:ring-2 focus:ring-[#1B365D]"
             >
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#1E293B] text-white">
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <span className="flex h-6 w-6 items-center justify-center rounded bg-[#1B365D] text-white">
+                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M12 3l7 3v6c0 5-3.5 8.5-7 9.5-3.5-1-7-4.5-7-9.5V6l7-3z" />
                   <path strokeLinecap="round" strokeLinejoin="round" d="M9.5 12l2 2 3.5-3.5" />
                 </svg>
               </span>
-              <span>TrustOffer</span>
+              <span className="font-serif text-lg font-semibold text-[#14171A]">TrustOffer</span>
             </Link>
 
             <nav aria-label="Dashboard navigation" className="hidden items-center gap-1 lg:flex">
@@ -88,12 +88,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition focus:outline-none focus:ring-2 focus:ring-[#3730A3] ${
+                    className={`rounded px-2.5 py-1.5 text-xs font-medium transition focus:outline-none focus:ring-2 focus:ring-[#1B365D] ${
                       active
-                        ? 'bg-[#3730A3] text-white shadow-xs'
-                        : item.isAdmin
-                          ? 'bg-indigo-50 text-[#3730A3] hover:bg-indigo-100'
-                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                        ? 'bg-[#1B365D] text-white'
+                        : 'text-[#4A5056] hover:bg-[#F7F6F2] hover:text-[#14171A]'
                     }`}
                   >
                     {item.label}
@@ -105,11 +103,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
           <div className="flex items-center gap-3">
             {profile && (
-              <div className="hidden items-center gap-2 rounded-full border border-slate-200 bg-slate-50 py-1 pl-3 pr-1.5 text-xs sm:flex">
-                <span className="max-w-[180px] truncate font-medium text-slate-700">
-                  {profile.email}
-                </span>
-                <span className="rounded-full bg-[#1E293B] px-2 py-0.5 font-mono text-[11px] font-semibold text-white">
+              <div className="hidden items-center gap-2 text-xs sm:flex">
+                <span className="max-w-[180px] truncate text-[#4A5056]">{profile.email}</span>
+                <span className="rounded border border-[#E5E2D9] bg-[#F7F6F2] px-2 py-0.5 font-mono text-[11px] font-medium text-[#14171A]">
                   {profile.role}
                 </span>
               </div>
@@ -118,9 +114,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <button
               type="button"
               onClick={handleSignOut}
-              className="hidden rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-[#3730A3] sm:inline-flex"
+              className="hidden rounded border border-[#D4CFC4] bg-white px-3 py-1.5 text-xs font-medium text-[#14171A] transition hover:border-[#1B365D] focus:outline-none focus:ring-2 focus:ring-[#1B365D] sm:inline-flex"
             >
-              Sign Out
+              Sign out
             </button>
 
             <button
@@ -128,7 +124,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               aria-label="Toggle navigation menu"
               aria-expanded={mobileOpen}
               onClick={() => setMobileOpen((prev) => !prev)}
-              className="inline-flex items-center justify-center rounded-lg border border-slate-200 p-1.5 text-slate-700 hover:bg-slate-100 lg:hidden"
+              className="inline-flex items-center justify-center rounded border border-[#D4CFC4] p-1.5 text-[#14171A] lg:hidden"
             >
               <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
                 {mobileOpen ? (
@@ -142,7 +138,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </div>
 
         {mobileOpen && (
-          <div className="border-t border-slate-200 bg-white px-4 py-3 lg:hidden">
+          <div className="border-t border-[#E5E2D9] bg-white px-4 py-3 lg:hidden">
             <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
               {navLinks.map((item) => {
                 const active =
@@ -153,24 +149,24 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`rounded-lg px-3 py-2 text-sm font-semibold ${
-                      active ? 'bg-[#3730A3] text-white' : 'text-slate-700 hover:bg-slate-100'
+                    className={`rounded px-3 py-2 text-sm font-medium ${
+                      active ? 'bg-[#1B365D] text-white' : 'text-[#14171A] hover:bg-[#F7F6F2]'
                     }`}
                   >
                     {item.label}
                   </Link>
                 );
               })}
-              <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-3">
-                <span className="truncate text-xs text-slate-600">
+              <div className="mt-2 flex items-center justify-between border-t border-[#E5E2D9] pt-3">
+                <span className="truncate text-xs text-[#4A5056]">
                   {profile ? `${profile.email} (${profile.role})` : ''}
                 </span>
                 <button
                   type="button"
                   onClick={handleSignOut}
-                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700"
+                  className="rounded border border-[#D4CFC4] px-3 py-1.5 text-xs font-medium text-[#14171A]"
                 >
-                  Sign Out
+                  Sign out
                 </button>
               </div>
             </nav>

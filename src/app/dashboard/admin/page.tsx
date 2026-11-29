@@ -84,7 +84,7 @@ export default function AdminModerationPage() {
     if (!user) return;
     const adminNotes = (notesById[reportId] ?? '').trim();
     if (adminNotes.length < 3) {
-      setError('Please enter moderator verification notes (at least 3 characters) before deciding.');
+      setError('Enter moderator verification notes (at least 3 characters) before deciding.');
       return;
     }
 
@@ -105,8 +105,8 @@ export default function AdminModerationPage() {
       if (!res.ok) throw new Error(data.error || 'Review action failed');
       setNotice(
         decision === 'APPROVED'
-          ? 'Report approved: entity added to public blacklist and matching offers re-scored.'
-          : 'Report rejected and logged to audit trail.',
+          ? 'Report approved. Entity added to public blacklist and matching offers re-scored.'
+          : 'Report rejected and recorded in the audit ledger.',
       );
       await loadQueue(user);
     } catch (err) {
@@ -118,99 +118,98 @@ export default function AdminModerationPage() {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <div className="mb-8 border-b border-slate-200 pb-5">
-        <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">Admin Moderation Queue</h1>
-        <p className="mt-1 text-sm text-slate-600">
+      <div className="mb-8 border-b border-[#E5E2D9] pb-5">
+        <h1 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-[#14171A]">
+          Moderation queue
+        </h1>
+        <p className="mt-1 text-sm text-[#4A5056]">
           Review pending fraud reports. Approving a report blacklists the entity and re-scores matching offers.
         </p>
       </div>
 
       {error && (
-        <div role="alert" className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+        <div role="alert" className="mb-6 rounded border border-[#9E2A2B]/30 bg-[#9E2A2B]/10 px-4 py-3 text-sm text-[#9E2A2B]">
           {error}
         </div>
       )}
 
       {notice && (
-        <div className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">
+        <div className="mb-6 rounded border border-[#16423C]/30 bg-[#16423C]/10 px-4 py-3 text-sm font-medium text-[#16423C]">
           {notice}
         </div>
       )}
 
       {loading ? (
         <div className="grid gap-6 lg:grid-cols-3">
-          <div className="h-64 animate-pulse rounded-xl border border-slate-200 bg-white lg:col-span-2" />
-          <div className="h-64 animate-pulse rounded-xl border border-slate-200 bg-white" />
+          <div className="h-64 animate-pulse rounded-md border border-[#E5E2D9] bg-white lg:col-span-2" />
+          <div className="h-64 animate-pulse rounded-md border border-[#E5E2D9] bg-white" />
         </div>
       ) : (
         <div className="grid gap-8 lg:grid-cols-3">
           <section className="space-y-4 lg:col-span-2">
-            <h2 className="text-base font-semibold text-[#0F172A]">
-              Pending Fraud Reports ({reports.length})
+            <h2 className="font-serif text-lg font-semibold text-[#14171A]">
+              Pending fraud reports ({reports.length})
             </h2>
             {reports.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-600">
-                All caught up — no pending fraud reports in the queue.
+              <div className="rounded-md border border-dashed border-[#D4CFC4] bg-white p-10 text-center text-sm text-[#4A5056]">
+                No pending fraud reports in the queue.
               </div>
             ) : (
               reports.map((r) => (
-                <div key={r.reportId} className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+                <div key={r.reportId} className="rounded-md border border-[#E5E2D9] bg-white p-6">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <h3 className="text-base font-semibold text-[#0F172A]">{r.companyName}</h3>
-                      <p className="font-mono text-xs text-slate-500">
+                      <h3 className="font-serif text-lg font-semibold text-[#14171A]">{r.companyName}</h3>
+                      <p className="font-mono text-xs text-[#4A5056]">
                         {r.reasonCategory}
-                        {r.hrEmail ? ` · ${r.hrEmail}` : ''} · {new Date(r.createdAt).toLocaleString()}
+                        {r.hrEmail ? ` (${r.hrEmail})` : ''} {new Date(r.createdAt).toLocaleString()}
                       </p>
                     </div>
-                    <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 ring-1 ring-amber-200">
+                    <span className="rounded border border-[#B45309]/30 bg-[#B45309]/10 px-2.5 py-0.5 text-xs font-medium text-[#B45309]">
                       PENDING
                     </span>
                   </div>
 
-                  <p className="mt-3 text-sm text-slate-700">{r.description}</p>
-                  <div className="mt-3 rounded-lg border border-slate-100 bg-slate-50 p-3 text-xs text-slate-700">
-                    <p>
-                      <strong>Evidence:</strong> {r.evidenceSummary}
-                    </p>
+                  <p className="mt-3 text-sm text-[#14171A]">{r.description}</p>
+                  <div className="mt-3 rounded border border-[#E5E2D9] bg-[#F7F6F2] p-3 text-xs text-[#14171A]">
+                    <p>Evidence: {r.evidenceSummary}</p>
                     {r.evidenceOfferSnapshot && (
-                      <p className="mt-1 font-mono text-[11px] text-slate-600">
-                        Offer {r.evidenceOfferSnapshot.offerId} · Hash:{' '}
+                      <p className="mt-1 font-mono text-[11px] text-[#4A5056]">
+                        Offer {r.evidenceOfferSnapshot.offerId}, hash{' '}
                         {r.evidenceOfferSnapshot.fileHash
                           ? `${r.evidenceOfferSnapshot.fileHash.slice(0, 14)}...`
-                          : 'N/A'}{' '}
-                        · Risk {r.evidenceOfferSnapshot.riskScore ?? '—'}/100
+                          : 'N/A'}, risk {r.evidenceOfferSnapshot.riskScore ?? '—'}/100
                       </p>
                     )}
                   </div>
 
                   <div className="mt-4 space-y-3">
                     <label htmlFor={`notes-${r.reportId}`} className="sr-only">
-                      Admin Notes
+                      Admin notes
                     </label>
                     <input
                       id={`notes-${r.reportId}`}
                       value={notesById[r.reportId] ?? ''}
                       onChange={(e) => setNotesById({ ...notesById, [r.reportId]: e.target.value })}
                       placeholder="Enter moderator verification notes (required)"
-                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#3730A3] focus:outline-none"
+                      className="w-full rounded border border-[#D4CFC4] px-3 py-2 text-sm focus:border-[#1B365D] focus:outline-none"
                     />
                     <div className="flex flex-wrap gap-2.5">
                       <button
                         type="button"
                         disabled={busyId === r.reportId}
                         onClick={() => handleReview(r.reportId, 'APPROVED')}
-                        className="rounded-lg bg-red-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-red-800 disabled:opacity-50"
+                        className="rounded bg-[#9E2A2B] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#7F2122] disabled:opacity-50"
                       >
-                        {busyId === r.reportId ? 'Processing...' : 'Approve & Blacklist'}
+                        {busyId === r.reportId ? 'Processing...' : 'Approve and blacklist'}
                       </button>
                       <button
                         type="button"
                         disabled={busyId === r.reportId}
                         onClick={() => handleReview(r.reportId, 'REJECTED')}
-                        className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
+                        className="rounded border border-[#D4CFC4] bg-white px-4 py-2 text-xs font-medium text-[#14171A] transition hover:border-[#1B365D] disabled:opacity-50"
                       >
-                        Reject Report
+                        Reject report
                       </button>
                     </div>
                   </div>
@@ -219,14 +218,16 @@ export default function AdminModerationPage() {
             )}
           </section>
 
-          <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-            <h2 className="text-base font-semibold text-[#0F172A]">Recent Audit Activity</h2>
-            <ul className="mt-3 divide-y divide-slate-100 text-xs">
+          <section className="rounded-md border border-[#E5E2D9] bg-white p-5">
+            <h2 className="border-b border-[#E5E2D9] pb-3 font-serif text-lg font-semibold text-[#14171A]">
+              Recent audit activity
+            </h2>
+            <ul className="divide-y divide-[#E5E2D9] text-xs">
               {logs.map((l) => (
                 <li key={l.logId} className="py-2.5">
-                  <span className="font-mono font-semibold text-[#0F172A]">{l.action}</span>
-                  <p className="mt-0.5 font-mono tabular-nums text-slate-500">
-                    {l.actorRole ?? 'USER'} · {new Date(l.createdAt).toLocaleString()}
+                  <span className="font-mono font-medium text-[#14171A]">{l.action}</span>
+                  <p className="mt-0.5 font-mono tabular-nums text-[#4A5056]">
+                    {l.actorRole ?? 'USER'} {new Date(l.createdAt).toLocaleString()}
                   </p>
                 </li>
               ))}
