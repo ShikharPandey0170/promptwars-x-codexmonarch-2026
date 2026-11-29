@@ -3,6 +3,11 @@
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
+import { EmptyState } from '@/components/EmptyState';
+import { LoadingSkeleton } from '@/components/LoadingSkeleton';
+import { PageHeader } from '@/components/PageHeader';
+import { RiskBadge } from '@/components/RiskBadge';
+import { ToastNotification } from '@/components/ToastNotification';
 import { getClientAuth } from '@/lib/firebase-client';
 
 type FraudReportItem = {
@@ -44,6 +49,7 @@ function ReportsContent() {
   const [description, setDescription] = useState('');
   const [evidenceSummary, setEvidenceSummary] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
 
   const loadReports = useCallback(async (u: User) => {
     const token = await u.getIdToken();
@@ -128,6 +134,7 @@ function ReportsContent() {
       setHrEmail('');
       setDescription('');
       setEvidenceSummary('');
+      setToast('Fraud report submitted for moderator review.');
       await loadReports(user);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Submission failed');
@@ -139,15 +146,12 @@ function ReportsContent() {
   const visibleReports = filter === 'ALL' ? reports : reports.filter((r) => r.status === filter);
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-      <div className="mb-8 border-b border-[#E5E2D9] pb-5">
-        <h1 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-[#14171A]">
-          Fraud reports
-        </h1>
-        <p className="mt-1 text-sm text-[#4A5056]">
-          Submit evidence-backed reports against fake recruiters. Approved reports update the public blacklist.
-        </p>
-      </div>
+    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+      <ToastNotification message={toast} onDismiss={() => setToast(null)} />
+      <PageHeader
+        title="Fraud reports"
+        description="Submit evidence-backed reports against fake recruiters. Moderators verify evidence before any entity enters the public blacklist."
+      />
 
       {error && (
         <div role="alert" className="mb-6 rounded border border-[#9E2A2B]/30 bg-[#9E2A2B]/10 px-4 py-3 text-sm text-[#9E2A2B]">

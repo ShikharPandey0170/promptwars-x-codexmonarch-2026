@@ -3,6 +3,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
+import { EmptyState } from '@/components/EmptyState';
+import { LoadingSkeleton } from '@/components/LoadingSkeleton';
+import { PageHeader } from '@/components/PageHeader';
+import { RiskBadge } from '@/components/RiskBadge';
+import { ToastNotification } from '@/components/ToastNotification';
 import { getClientAuth } from '@/lib/firebase-client';
 
 type AdminReport = {
@@ -117,25 +122,20 @@ export default function AdminModerationPage() {
   }
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-[#E5E2D9] pb-5">
-        <div>
-          <h1 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-[#14171A]">
-            Moderation queue
-          </h1>
-          <p className="mt-1 text-sm text-[#4A5056]">
-            Review pending fraud reports. Approving a report blacklists the entity and re-scores matching offers.
-          </p>
-        </div>
-        <div className="flex items-center gap-2 font-mono text-xs tabular-nums">
-          <span className="rounded border border-[#B45309]/30 bg-[#B45309]/10 px-2.5 py-1 font-medium text-[#B45309]">
-            Pending: {reports.length}
-          </span>
-          <span className="rounded border border-[#E5E2D9] bg-white px-2.5 py-1 text-[#4A5056]">
-            Audit events: {logs.length}
-          </span>
-        </div>
-      </div>
+    <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <ToastNotification message={notice} onDismiss={() => setNotice(null)} />
+      <PageHeader
+        title="Security operations & moderation"
+        description="Review pending fraud reports. Approving a report blacklists the entity and re-scores matching offers."
+        actions={
+          <div className="flex items-center gap-2 font-mono text-xs tabular-nums">
+            <RiskBadge level="MEDIUM" label={`Pending: ${reports.length}`} />
+            <span className="rounded border border-[#E5E2D9] bg-white px-2.5 py-1 text-[#4A5056]">
+              Audit events: {logs.length}
+            </span>
+          </div>
+        }
+      />
 
       {error && (
         <div role="alert" className="mb-6 rounded border border-[#9E2A2B]/30 bg-[#9E2A2B]/10 px-4 py-3 text-sm text-[#9E2A2B]">

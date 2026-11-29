@@ -4,6 +4,11 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged } from 'firebase/auth';
+import { EmptyState } from '@/components/EmptyState';
+import { LoadingSkeleton } from '@/components/LoadingSkeleton';
+import { PageHeader } from '@/components/PageHeader';
+import { RiskBadge } from '@/components/RiskBadge';
+import { RiskScoreMeter } from '@/components/RiskScoreMeter';
 import { getClientAuth } from '@/lib/firebase-client';
 
 type OfferItem = {
@@ -22,22 +27,10 @@ type OfferItem = {
 
 type OfferFilter = 'ALL' | 'GENUINE' | 'FLAGGED' | 'DUPLICATES';
 
-function verdictClasses(level?: string): string {
-  if (level === 'HIGH') return 'border-[#9E2A2B]/30 bg-[#9E2A2B]/10 text-[#9E2A2B]';
-  if (level === 'MEDIUM') return 'border-[#B45309]/30 bg-[#B45309]/10 text-[#B45309]';
-  return 'border-[#16423C]/30 bg-[#16423C]/10 text-[#16423C]';
-}
-
 function accentBorderClass(level?: string): string {
   if (level === 'HIGH') return 'border-l-4 border-l-[#9E2A2B]';
   if (level === 'MEDIUM') return 'border-l-4 border-l-[#B45309]';
   return 'border-l-4 border-l-[#16423C]';
-}
-
-function barColorClass(level?: string): string {
-  if (level === 'HIGH') return 'bg-[#9E2A2B]';
-  if (level === 'MEDIUM') return 'bg-[#B45309]';
-  return 'bg-[#16423C]';
 }
 
 export default function MyOffersPage() {
@@ -99,29 +92,25 @@ export default function MyOffersPage() {
 
   const tabs: { key: OfferFilter; label: string }[] = [
     { key: 'ALL', label: 'All offers' },
-    { key: 'GENUINE', label: 'Likely genuine' },
+    { key: 'GENUINE', label: 'Low AI risk' },
     { key: 'FLAGGED', label: 'Flagged / high risk' },
     { key: 'DUPLICATES', label: 'Duplicates' },
   ];
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-[#E5E2D9] pb-5">
-        <div>
-          <h1 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-[#14171A]">
-            Offer ledger
-          </h1>
-          <p className="mt-1 text-sm text-[#4A5056]">
-            Risk-scored offer records. Compensation remains sealed unless you grant consent.
-          </p>
-        </div>
-        <Link
-          href="/dashboard/upload"
-          className="rounded bg-[#1B365D] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#142947]"
-        >
-          Upload offer letter
-        </Link>
-      </div>
+    <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <PageHeader
+        title="Offer ledger"
+        description="Risk-scored offer records. Compensation remains sealed unless you grant consent."
+        actions={
+          <Link
+            href="/dashboard/upload"
+            className="rounded bg-[#1B365D] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#142947]"
+          >
+            Upload offer letter
+          </Link>
+        }
+      />
 
       <div className="mb-6 flex flex-wrap gap-1.5">
         {tabs.map((tab) => (
@@ -154,22 +143,18 @@ export default function MyOffersPage() {
       )}
 
       {loading ? (
-        <div className="space-y-3">
-          {[1, 2, 3].map((n) => (
-            <div key={n} className="h-20 animate-pulse rounded-md border border-[#E5E2D9] bg-white" />
-          ))}
-        </div>
+        <LoadingSkeleton rows={3} />
       ) : visibleOffers.length === 0 ? (
-        <div className="rounded-md border border-dashed border-[#D4CFC4] bg-white p-12 text-center">
-          <p className="font-serif text-lg font-semibold text-[#14171A]">
-            {offers.length === 0 ? 'No offers uploaded yet' : 'No offers match this filter'}
-          </p>
-          <p className="mt-1 text-sm text-[#4A5056]">
-            {offers.length === 0
+        <EmptyState
+          title={offers.length === 0 ? 'No offers uploaded yet' : 'No offers match this filter'}
+          description={
+            offers.length === 0
               ? 'Upload a PDF or image to run your first AI extraction and risk check.'
-              : 'Select another filter tab above or upload a new offer letter.'}
-          </p>
-        </div>
+              : 'Select another filter tab above or upload a new offer letter.'
+          }
+          actionLabel={offers.length === 0 ? 'Upload offer letter' : undefined}
+          actionHref={offers.length === 0 ? '/dashboard/upload' : undefined}
+        />
       ) : (
         <div className="space-y-3">
           {visibleOffers.map((offer) => {
@@ -195,31 +180,17 @@ export default function MyOffersPage() {
 
                 <div className="flex flex-wrap items-center gap-4 sm:shrink-0">
                   {offer.duplicateStatus && offer.duplicateStatus !== 'UNIQUE' && (
-                    <span className="rounded border border-[#9E2A2B]/30 bg-[#9E2A2B]/10 px-2.5 py-0.5 text-xs font-medium text-[#9E2A2B]">
-                      {offer.duplicateStatus === 'EXACT_FILE_MATCH'
-                        ? 'Exact file match'
-                        : 'Fingerprint match'}
-                    </span>
+                    <RiskBadge
+                      level="HIGH"
+                      label={
+                        offer.duplicateStatus === 'EXACT_FILE_MATCH'
+                          ? 'Exact file match'
+                          : 'Fingerprint match'
+                      }
+                    />
                   )}
-
-                  <div className="w-36">
-                    <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-[#4A5056]">
-                      <span>Risk</span>
-                      <span>{score}/100</span>
-                    </div>
-                    <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-[#F7F6F2]">
-                      <div
-                        className={`h-full ${barColorClass(offer.riskLevel)}`}
-                        style={{ width: `${score}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  <span
-                    className={`rounded border px-2.5 py-1 font-mono text-xs font-medium ${verdictClasses(offer.riskLevel)}`}
-                  >
-                    {offer.verdict ?? offer.status}
-                  </span>
+                  <RiskScoreMeter score={score} level={offer.riskLevel} compact />
+                  <RiskBadge level={offer.riskLevel} label={offer.verdict ?? offer.status} />
                 </div>
               </Link>
             );

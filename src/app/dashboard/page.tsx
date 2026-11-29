@@ -4,20 +4,28 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged } from 'firebase/auth';
+import { LoadingSkeleton } from '@/components/LoadingSkeleton';
+import { PageHeader } from '@/components/PageHeader';
+import { RiskBadge } from '@/components/RiskBadge';
+import { StatCard } from '@/components/StatCard';
 import { getClientAuth } from '@/lib/firebase-client';
 import type { UserProfile } from '@/lib/schemas';
 
 type OfferSummary = {
   offerId: string;
+  company: string;
+  role: string;
   status?: string;
+  riskScore?: number;
   riskLevel?: 'LOW' | 'MEDIUM' | 'HIGH';
+  verdict?: string;
+  createdAt: string;
 };
 
 type AuditItem = {
   logId: string;
   action: string;
   targetId?: string;
-  targetType?: string;
   createdAt: string;
 };
 
@@ -28,24 +36,6 @@ type BlacklistPreview = {
   evidenceCount: number;
 };
 
-const ROLE_COPY: Record<UserProfile['role'], { title: string; summary: string }> = {
-  CANDIDATE: {
-    title: 'Candidate verification workspace',
-    summary:
-      'Upload offer letters for Gemini extraction, inspect risk certificates, and control time-bound compensation consent.',
-  },
-  HR: {
-    title: 'HR verification workspace',
-    summary:
-      'Verify company offers, inspect consent-shared compensation vaults, and report fraudulent impersonations.',
-  },
-  ADMIN: {
-    title: 'Compliance moderation workspace',
-    summary:
-      'Review evidence-backed fraud reports, maintain the public blacklist, and audit platform activity.',
-  },
-};
-
 const ENGINE_MODULES = [
   'Gemini 2.5 Flash OCR',
   'SHA-256 Deduplication',
@@ -53,27 +43,11 @@ const ENGINE_MODULES = [
   'Blacklist Guard',
 ];
 
-function actionPillClasses(action: string): string {
-  if (action.includes('FRAUD') || action.includes('BLACKLIST') || action.includes('REVOKED')) {
-    return 'border-[#9E2A2B]/30 bg-[#9E2A2B]/10 text-[#9E2A2B]';
-  }
-  if (action.includes('DUPLICATE') || action.includes('RISK')) {
-    return 'border-[#B45309]/30 bg-[#B45309]/10 text-[#B45309]';
-  }
-  return 'border-[#16423C]/30 bg-[#16423C]/10 text-[#16423C]';
-}
-
 export default function DashboardPage() {
   const router = useRouter();
   const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [stats, setStats] = useState({
-    offers: 0,
-    flagged: 0,
-    reports: 0,
-    low: 0,
-    medium: 0,
-    high: 0,
-  });
+  const [offers, setOffers] = useState<OfferSummary[]>([]);
+  const [pendingReportsCount, setPendingReportsCount] = useState(0);
   const [recentLogs, setRecentLogs] = useState<AuditItem[]>([]);
   const [watchlist, setWatchlist] = useState<BlacklistPreview[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -122,14 +96,10 @@ export default function DashboardPage() {
         const blList = Array.isArray(blData.entries) ? blData.entries : [];
 
         setProfile(meData.user);
-        setStats({
-          offers: offerList.length,
-          flagged: offerList.filter((o) => o.status === 'FLAGGED').length,
-          reports: reportList.length,
-          low: offerList.filter((o) => o.riskLevel === 'LOW').length,
-          medium: offerList.filter((o) => o.riskLevel === 'MEDIUM').length,
-          high: offerList.filter((o) => o.riskLevel === 'HIGH').length,
-        });
+        setOffers(offerList);
+        setPendingReportsCount(
+          reportList.filter((r: { status?: string }) => r.status === 'PENDING').length,
+        );
         setRecentLogs(logList.slice(0, 6));
         setWatchlist(blList.slice(0, 4));
       } catch (err) {
@@ -150,12 +120,7 @@ export default function DashboardPage() {
   if (loading) {
     return (
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-10 sm:px-6">
-        <div className="h-28 animate-pulse rounded-md border border-[#E5E2D9] bg-white" />
-        <div className="grid gap-4 sm:grid-cols-3">
-          {[1, 2, 3].map((n) => (
-            <div key={n} className="h-28 animate-pulse rounded-md border border-[#E5E2D9] bg-white" />
-          ))}
-        </div>
+        <LoadingSkeleton rows={4} />
       </main>
     );
   }
@@ -170,143 +135,132 @@ export default function DashboardPage() {
     );
   }
 
-  const panel = ROLE_COPY[profile.role];
-  const totalScored = Math.max(1, stats.low + stats.medium + stats.high);
+  const lowCount = offers.filter((o) => o.riskLevel === 'LOW').length;
+  const mediumCount = offers.filter((o) => o.riskLevel === 'MEDIUM').length;
+  const highCount = offers.filter((o) => o.riskLevel === 'HIGH').length;
+  const totalScored = Math.max(1, lowCount + mediumCount + highCount);
 
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
-      <section className="border-b border-[#E5E2D9] pb-6">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-[#14171A]">
-              {panel.title}
-            </h1>
-            <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[#4A5056]">{panel.summary}</p>
-          </div>
-          <div className="flex flex-wrap gap-2.5">
+      <PageHeader
+        title={`Welcome back, ${profile.displayName}`}
+        description={
+          profile.role === 'ADMIN'
+            ? 'Review pending fraud evidence, maintain the public blacklist, and inspect platform audit events.'
+            : 'Upload employment offers for AI extraction, inspect explainable risk scores, and manage consent.'
+        }
+        actions={
+          <>
             {profile.role === 'ADMIN' ? (
               <Link
                 href="/dashboard/admin"
-                className="rounded bg-[#1B365D] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#142947]"
+                className="rounded bg-[#1B365D] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#142947]"
               >
                 Open moderation queue
               </Link>
             ) : (
               <Link
                 href="/dashboard/upload"
-                className="rounded bg-[#1B365D] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#142947]"
+                className="rounded bg-[#1B365D] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#142947]"
               >
-                Upload offer letter
+                Verify an offer
               </Link>
             )}
             <Link
               href="/dashboard/offers"
-              className="rounded border border-[#D4CFC4] bg-white px-4 py-2 text-sm font-medium text-[#14171A] transition hover:border-[#1B365D]"
+              className="rounded border border-[#D4CFC4] bg-white px-4 py-2 text-xs font-medium text-[#14171A] transition hover:border-[#1B365D]"
             >
-              View my offers
+              Offer ledger
             </Link>
+          </>
+        }
+      />
+
+      {/* Verification Engine Status */}
+      <div className="flex flex-wrap items-center gap-2">
+        {ENGINE_MODULES.map((mod) => (
+          <span
+            key={mod}
+            className="inline-flex items-center gap-1.5 rounded border border-[#E5E2D9] bg-white px-2.5 py-1 font-mono text-[11px] font-medium text-[#14171A]"
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-[#16423C]" />
+            {mod}
+          </span>
+        ))}
+      </div>
+
+      {/* KPI Stat Cards */}
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="Low-risk offers"
+          value={lowCount}
+          caption="No AI fraud signals found"
+          tone="seal"
+          icon={
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+          }
+        />
+        <StatCard
+          label="Suspicious offers"
+          value={mediumCount}
+          caption="Domain or field anomalies"
+          tone="ochre"
+          icon={
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
+              <circle cx="12" cy="12" r="9" />
+              <path strokeLinecap="round" d="M12 8v4m0 4h.01" />
+            </svg>
+          }
+        />
+        <StatCard
+          label="High-risk detections"
+          value={highCount}
+          caption="Fee demands or blacklist hits"
+          tone="crimson"
+          icon={
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v4m0 4h.01M10.29 3.86l-7.4 12.82A2 2 0 004.62 19.5h14.76a2 2 0 001.73-2.82L13.71 3.86a2 2 0 00-3.42 0z" />
+            </svg>
+          }
+        />
+        <StatCard
+          label="Pending fraud reports"
+          value={pendingReportsCount}
+          caption="Awaiting moderator review"
+          icon={
+            <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2z" />
+            </svg>
+          }
+        />
+      </section>
+
+      {/* Risk Distribution Visualization */}
+      <section className="rounded-md border border-[#E5E2D9] bg-white px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="font-medium text-[#14171A]">Risk distribution</span>
+          <div className="flex flex-wrap gap-4 font-mono tabular-nums text-[#4A5056]">
+            <span className="text-[#16423C]">Low risk: {lowCount}</span>
+            <span className="text-[#B45309]">Suspicious: {mediumCount}</span>
+            <span className="text-[#9E2A2B]">High risk: {highCount}</span>
           </div>
         </div>
-
-        {/* Verification Engine Status Strip */}
-        <div className="mt-5 flex flex-wrap items-center gap-2">
-          {ENGINE_MODULES.map((mod) => (
-            <span
-              key={mod}
-              className="inline-flex items-center gap-1.5 rounded border border-[#E5E2D9] bg-white px-2.5 py-1 font-mono text-[11px] font-medium text-[#14171A]"
-            >
-              <span className="h-1.5 w-1.5 rounded-full bg-[#16423C]" />
-              {mod}
-            </span>
-          ))}
+        <div className="mt-2.5 flex h-2 w-full overflow-hidden rounded-full bg-[#F7F6F2]">
+          {offers.length === 0 ? (
+            <div className="h-full w-full bg-[#E5E2D9]" />
+          ) : (
+            <>
+              <div className="h-full bg-[#16423C]" style={{ width: `${(lowCount / totalScored) * 100}%` }} />
+              <div className="h-full bg-[#B45309]" style={{ width: `${(mediumCount / totalScored) * 100}%` }} />
+              <div className="h-full bg-[#9E2A2B]" style={{ width: `${(highCount / totalScored) * 100}%` }} />
+            </>
+          )}
         </div>
       </section>
 
-      {/* Rich Metric Cards + Segmented Risk Distribution */}
-      <section className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-3">
-          <div className="rounded-md border border-[#E5E2D9] bg-white p-5">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-medium text-[#4A5056]">Recorded offers</p>
-              <span className="flex h-8 w-8 items-center justify-center rounded border border-[#E5E2D9] bg-[#F7F6F2] text-[#1B365D]">
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-              </span>
-            </div>
-            <p className="mt-2 font-serif text-3xl font-semibold tabular-nums text-[#14171A]">
-              {stats.offers}
-            </p>
-            <p className="mt-1 text-xs text-[#4A5056]">SHA-256 hashed and risk-scored</p>
-          </div>
-
-          <div className="rounded-md border border-[#E5E2D9] bg-white p-5">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-medium text-[#4A5056]">Flagged or duplicate</p>
-              <span className="flex h-8 w-8 items-center justify-center rounded border border-[#B45309]/30 bg-[#B45309]/10 text-[#B45309]">
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v4m0 4h.01M10.29 3.86l-7.4 12.82A2 2 0 004.62 19.5h14.76a2 2 0 001.73-2.82L13.71 3.86a2 2 0 00-3.42 0z" />
-                </svg>
-              </span>
-            </div>
-            <p className="mt-2 font-serif text-3xl font-semibold tabular-nums text-[#B45309]">
-              {stats.flagged}
-            </p>
-            <p className="mt-1 text-xs text-[#4A5056]">Medium/high risk or fingerprint matches</p>
-          </div>
-
-          <div className="rounded-md border border-[#E5E2D9] bg-white p-5">
-            <div className="flex items-center justify-between">
-              <p className="text-xs font-medium text-[#4A5056]">
-                {profile.role === 'ADMIN' ? 'Total fraud reports' : 'Submitted fraud reports'}
-              </p>
-              <span className="flex h-8 w-8 items-center justify-center rounded border border-[#9E2A2B]/30 bg-[#9E2A2B]/10 text-[#9E2A2B]">
-                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M3 21v-4m0 0V5a2 2 0 012-2h6.5l1 1H21l-3 6 3 6h-8.5l-1-1H5a2 2 0 00-2 2z" />
-                </svg>
-              </span>
-            </div>
-            <p className="mt-2 font-serif text-3xl font-semibold tabular-nums text-[#14171A]">
-              {stats.reports}
-            </p>
-            <p className="mt-1 text-xs text-[#4A5056]">Moderator-reviewed threat submissions</p>
-          </div>
-        </div>
-
-        {/* Segmented Risk Distribution Bar */}
-        <div className="rounded-md border border-[#E5E2D9] bg-white px-5 py-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-medium text-[#14171A]">Portfolio risk distribution</span>
-            <div className="flex flex-wrap gap-4 font-mono tabular-nums text-[#4A5056]">
-              <span className="text-[#16423C]">Genuine: {stats.low}</span>
-              <span className="text-[#B45309]">Suspicious: {stats.medium}</span>
-              <span className="text-[#9E2A2B]">High risk: {stats.high}</span>
-            </div>
-          </div>
-          <div className="mt-2.5 flex h-2 w-full overflow-hidden rounded-full bg-[#F7F6F2]">
-            {stats.offers === 0 ? (
-              <div className="h-full w-full bg-[#E5E2D9]" />
-            ) : (
-              <>
-                <div
-                  className="h-full bg-[#16423C]"
-                  style={{ width: `${(stats.low / totalScored) * 100}%` }}
-                />
-                <div
-                  className="h-full bg-[#B45309]"
-                  style={{ width: `${(stats.medium / totalScored) * 100}%` }}
-                />
-                <div
-                  className="h-full bg-[#9E2A2B]"
-                  style={{ width: `${(stats.high / totalScored) * 100}%` }}
-                />
-              </>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* Instant Offer Dropzone Card */}
+      {/* Quick Actions & Intake */}
       {profile.role !== 'ADMIN' && (
         <section
           onClick={() => router.push('/dashboard/upload')}
@@ -315,56 +269,65 @@ export default function DashboardPage() {
           }}
           role="button"
           tabIndex={0}
-          className="flex cursor-pointer flex-wrap items-center justify-between gap-4 rounded-md border border-dashed border-[#1B365D]/40 bg-white px-6 py-5 transition hover:border-[#1B365D] hover:bg-[#F7F6F2]/70 focus:outline-none focus:ring-2 focus:ring-[#1B365D]"
+          className="flex cursor-pointer flex-wrap items-center justify-between gap-4 rounded-md border border-dashed border-[#1B365D]/40 bg-white px-6 py-5 transition hover:border-[#1B365D] focus:outline-none focus:ring-2 focus:ring-[#1B365D]"
         >
-          <div className="flex items-center gap-4">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded border border-[#1B365D]/20 bg-[#1B365D]/10 text-[#1B365D]">
-              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-              </svg>
-            </span>
-            <div>
-              <h2 className="font-serif text-base font-semibold text-[#14171A]">
-                Instant offer verification intake
-              </h2>
-              <p className="text-xs text-[#4A5056]">
-                Click to upload a PDF, PNG, JPEG, or WEBP offer letter for Gemini AI extraction and duplicate scanning.
-              </p>
-            </div>
+          <div>
+            <h2 className="font-serif text-lg font-semibold text-[#14171A]">
+              Instant offer verification intake
+            </h2>
+            <p className="mt-0.5 text-xs text-[#4A5056]">
+              Upload a PDF or image, or run a 1-click sample genuine or scam offer test.
+            </p>
           </div>
-          <span className="rounded bg-[#1B365D] px-3.5 py-2 text-xs font-medium text-white">
+          <span className="rounded bg-[#1B365D] px-4 py-2 text-xs font-medium text-white">
             Start intake
           </span>
         </section>
       )}
 
-      {/* Recent Audit Ledger + Live Blacklist Watchlist Preview */}
+      {/* Recent Offer Records + Audit Activity + Blacklist Watchlist */}
       <section className="grid gap-6 lg:grid-cols-12">
-        <div className="rounded-md border border-[#E5E2D9] bg-white p-6 lg:col-span-7">
+        <div className="rounded-md border border-[#E5E2D9] bg-white p-6 lg:col-span-6">
           <div className="flex items-center justify-between border-b border-[#E5E2D9] pb-3">
-            <h2 className="font-serif text-lg font-semibold text-[#14171A]">Recent audit ledger</h2>
+            <h2 className="font-serif text-lg font-semibold text-[#14171A]">Recent offer records</h2>
+            <Link href="/dashboard/offers" className="text-xs font-medium text-[#1B365D] underline underline-offset-4">
+              View all
+            </Link>
+          </div>
+          {offers.length === 0 ? (
+            <p className="mt-4 text-sm text-[#4A5056]">No offers uploaded yet.</p>
+          ) : (
+            <ul className="divide-y divide-[#E5E2D9] text-sm">
+              {offers.slice(0, 4).map((o) => (
+                <li key={o.offerId} className="flex items-center justify-between gap-3 py-3">
+                  <Link href={`/dashboard/offers/${o.offerId}`} className="min-w-0 hover:underline">
+                    <p className="truncate font-medium text-[#14171A]">{o.role}</p>
+                    <p className="truncate text-xs text-[#4A5056]">{o.company}</p>
+                  </Link>
+                  <RiskBadge
+                    level={o.riskLevel}
+                    label={`${o.verdict ?? o.status} (${o.riskScore ?? 0})`}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="rounded-md border border-[#E5E2D9] bg-white p-6 lg:col-span-6">
+          <div className="flex items-center justify-between border-b border-[#E5E2D9] pb-3">
+            <h2 className="font-serif text-lg font-semibold text-[#14171A]">Recent audit activity</h2>
             <Link href="/dashboard/audit" className="text-xs font-medium text-[#1B365D] underline underline-offset-4">
               Full ledger
             </Link>
           </div>
           {recentLogs.length === 0 ? (
-            <p className="mt-4 text-sm text-[#4A5056]">
-              No audit events recorded yet. Upload an offer or submit a report to begin.
-            </p>
+            <p className="mt-4 text-sm text-[#4A5056]">No audit events recorded yet.</p>
           ) : (
             <ul className="divide-y divide-[#E5E2D9] text-xs">
               {recentLogs.map((log) => (
-                <li key={log.logId} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                  <div className="flex items-center gap-2.5">
-                    <span className={`rounded border px-2 py-0.5 font-mono text-[11px] font-medium ${actionPillClasses(log.action)}`}>
-                      {log.action}
-                    </span>
-                    {log.targetId && (
-                      <span className="font-mono text-[#4A5056]">
-                        {log.targetId.slice(0, 12)}...
-                      </span>
-                    )}
-                  </div>
+                <li key={log.logId} className="flex items-center justify-between gap-2 py-2.5">
+                  <span className="font-mono font-medium text-[#14171A]">{log.action}</span>
                   <span className="font-mono tabular-nums text-[#4A5056]">
                     {new Date(log.createdAt).toLocaleString()}
                   </span>
@@ -373,38 +336,40 @@ export default function DashboardPage() {
             </ul>
           )}
         </div>
+      </section>
 
-        <div className="rounded-md border border-[#E5E2D9] bg-white p-6 lg:col-span-5">
-          <div className="flex items-center justify-between border-b border-[#E5E2D9] pb-3">
-            <h2 className="font-serif text-lg font-semibold text-[#14171A]">
-              Live blacklist watchlist
-            </h2>
-            <Link href="/blacklist" className="text-xs font-medium text-[#1B365D] underline underline-offset-4">
-              Search all
-            </Link>
-          </div>
-          {watchlist.length === 0 ? (
-            <p className="mt-4 text-sm text-[#4A5056]">
-              No blacklisted entities recorded yet.
-            </p>
-          ) : (
-            <ul className="divide-y divide-[#E5E2D9] text-sm">
-              {watchlist.map((entry) => (
-                <li key={entry.entryId} className="flex items-center justify-between gap-3 py-3">
-                  <div className="min-w-0">
-                    <p className="truncate font-medium text-[#14171A]">{entry.companyName}</p>
-                    <p className="truncate font-mono text-xs text-[#4A5056]">
-                      {entry.domain ?? 'No corporate domain'}
-                    </p>
-                  </div>
-                  <span className="shrink-0 rounded border border-[#9E2A2B]/30 bg-[#9E2A2B]/10 px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-[#9E2A2B]">
-                    {entry.evidenceCount} {entry.evidenceCount === 1 ? 'report' : 'reports'}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
+      <section className="rounded-md border border-[#E5E2D9] bg-white p-6">
+        <div className="flex items-center justify-between border-b border-[#E5E2D9] pb-3">
+          <h2 className="font-serif text-lg font-semibold text-[#14171A]">
+            Public blacklist watchlist
+          </h2>
+          <Link href="/blacklist" className="text-xs font-medium text-[#1B365D] underline underline-offset-4">
+            Explore full directory
+          </Link>
         </div>
+        {watchlist.length === 0 ? (
+          <p className="mt-4 text-sm text-[#4A5056]">No blacklisted entities recorded yet.</p>
+        ) : (
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {watchlist.map((entry) => (
+              <div
+                key={entry.entryId}
+                className="flex items-center justify-between gap-3 rounded border border-[#E5E2D9] bg-[#F7F6F2] px-4 py-3"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-[#14171A]">{entry.companyName}</p>
+                  <p className="truncate font-mono text-xs text-[#4A5056]">
+                    {entry.domain ?? 'No corporate domain'}
+                  </p>
+                </div>
+                <RiskBadge
+                  level="HIGH"
+                  label={`${entry.evidenceCount} ${entry.evidenceCount === 1 ? 'report' : 'reports'}`}
+                />
+              </div>
+            ))}
+          </div>
+        )}
       </section>
     </main>
   );

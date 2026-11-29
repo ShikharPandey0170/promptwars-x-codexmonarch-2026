@@ -4,6 +4,10 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
+import { LoadingSkeleton } from '@/components/LoadingSkeleton';
+import { RiskBadge } from '@/components/RiskBadge';
+import { RiskScoreMeter } from '@/components/RiskScoreMeter';
+import { ToastNotification } from '@/components/ToastNotification';
 import { getClientAuth } from '@/lib/firebase-client';
 
 type OfferDetail = {
@@ -16,6 +20,7 @@ type OfferDetail = {
   hrEmail?: string | null;
   fileName?: string | null;
   fileHash?: string | null;
+  fingerprint?: string | null;
   status: string;
   riskScore?: number;
   riskLevel?: 'LOW' | 'MEDIUM' | 'HIGH';
@@ -52,12 +57,6 @@ function sealClasses(level?: string): string {
   return 'border-[#16423C] text-[#16423C] bg-[#16423C]/5';
 }
 
-function segmentColor(level?: string): string {
-  if (level === 'HIGH') return 'bg-[#9E2A2B]';
-  if (level === 'MEDIUM') return 'bg-[#B45309]';
-  return 'bg-[#16423C]';
-}
-
 function grantStatus(grant: ConsentGrant): 'Revoked' | 'Expired' | 'Active' {
   if (grant.revokedAt) return 'Revoked';
   if (new Date(grant.expiresAt).getTime() <= Date.now()) return 'Expired';
@@ -91,7 +90,7 @@ export default function OfferDetailPage() {
   const [granting, setGranting] = useState(false);
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const [consentError, setConsentError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
 
   const loadGrants = useCallback(
     async (currentUser: User) => {
@@ -179,6 +178,7 @@ export default function OfferDetailPage() {
       if (!res.ok) throw new Error(data.error || 'Failed to grant consent');
 
       setRecipientEmail('');
+      setToast('Consent grant created and logged to audit trail.');
       await loadGrants(user);
     } catch (err) {
       setConsentError(err instanceof Error ? err.message : 'Unable to grant consent');
@@ -200,6 +200,7 @@ export default function OfferDetailPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Failed to revoke consent');
+      setToast('Consent revoked immediately.');
       await loadGrants(user);
     } catch (err) {
       setConsentError(err instanceof Error ? err.message : 'Unable to revoke consent');
@@ -210,15 +211,13 @@ export default function OfferDetailPage() {
 
   async function handleCopyLink() {
     await navigator.clipboard.writeText(window.location.href);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    setToast('Verification certificate link copied to clipboard.');
   }
 
   if (loading) {
     return (
-      <main className="mx-auto max-w-5xl space-y-6 px-4 py-10 sm:px-6">
-        <div className="h-32 animate-pulse rounded-md border border-[#E5E2D9] bg-white" />
-        <div className="h-64 animate-pulse rounded-md border border-[#E5E2D9] bg-white" />
+      <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+        <LoadingSkeleton rows={4} />
       </main>
     );
   }
@@ -241,25 +240,29 @@ export default function OfferDetailPage() {
 
   const score = offer.riskScore ?? 0;
   const dupCount = offer.duplicateOfferIds?.length ?? 0;
-  const activeSegments = Math.round(score / 10);
+  const isBlacklistMatch = (offer.riskReasons ?? []).some((r) =>
+    r.toLowerCase().includes('blacklist'),
+  );
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
+    <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+      <ToastNotification message={toast} onDismiss={() => setToast(null)} />
+
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3 text-xs print:hidden">
         <Link href="/dashboard/offers" className="font-medium text-[#1B365D] underline underline-offset-4">
           Back to offer ledger
         </Link>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={() => window.print()}
-            className="rounded border border-[#D4CFC4] bg-white px-3 py-1 font-medium text-[#14171A] hover:border-[#1B365D]"
+            className="rounded border border-[#D4CFC4] bg-white px-3 py-1.5 font-medium text-[#14171A] hover:border-[#1B365D]"
           >
             Print / Save certificate PDF
           </button>
           <Link
             href={`/dashboard/reports?offerId=${offer.offerId}`}
-            className="rounded border border-[#9E2A2B]/40 bg-[#9E2A2B]/5 px-3 py-1 font-medium text-[#9E2A2B] hover:bg-[#9E2A2B]/10"
+            className="rounded border border-[#9E2A2B]/40 bg-[#9E2A2B]/5 px-3 py-1.5 font-medium text-[#9E2A2B] hover:bg-[#9E2A2B]/10"
           >
             Report fraud
           </Link>
@@ -267,16 +270,16 @@ export default function OfferDetailPage() {
         </div>
       </div>
 
-      {/* Archival Verification Certificate with geometric double-rule security frame */}
+      {/* Signature Digital Verification Certificate */}
       <article className="rounded-md border-2 border-[#1B365D]/30 bg-white p-6 ring-1 ring-[#E5E2D9] ring-offset-4 ring-offset-[#F7F6F2] sm:p-8">
         <header className="flex flex-wrap items-start justify-between gap-6 border-b-2 border-[#14171A] pb-6">
           <div>
-            <p className="text-xs font-medium text-[#4A5056]">Verification certificate</p>
+            <p className="text-xs font-medium text-[#4A5056]">Digital verification certificate</p>
             <h1 className="mt-1 font-serif text-3xl font-semibold tracking-[-0.02em] text-[#14171A]">
               {offer.role}, {offer.company}
             </h1>
             <p className="mt-1.5 text-sm text-[#4A5056]">
-              {offer.candidateName ? `Issued to ${offer.candidateName}` : 'Public verification record'}
+              {offer.candidateName ? `Candidate: ${offer.candidateName}` : 'Public verification record'}
               {offer.location ? ` (${offer.location})` : ''}
             </p>
           </div>
@@ -290,45 +293,58 @@ export default function OfferDetailPage() {
               </span>
               <span className="mt-0.5 font-mono text-xl font-bold tabular-nums">{score}/100</span>
             </div>
-            {/* Multi-segment 0-100 visual risk meter */}
-            <div className="flex gap-1" aria-label={`Risk meter ${score} out of 100`}>
-              {Array.from({ length: 10 }).map((_, idx) => (
-                <span
-                  key={idx}
-                  className={`h-1.5 w-3 rounded-xs ${
-                    idx < activeSegments ? segmentColor(offer.riskLevel) : 'bg-[#E5E2D9]'
-                  }`}
-                />
-              ))}
-            </div>
+            <RiskScoreMeter score={score} level={offer.riskLevel} />
           </div>
         </header>
 
-        {offer.duplicateStatus && offer.duplicateStatus !== 'UNIQUE' && (
-          <div
-            role="alert"
-            className="mt-6 flex items-start gap-3 rounded border border-[#9E2A2B]/40 bg-[#9E2A2B]/5 px-4 py-3 text-sm text-[#9E2A2B]"
-          >
-            <svg className="mt-0.5 h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v4m0 4h.01M10.29 3.86l-7.4 12.82A2 2 0 004.62 19.5h14.76a2 2 0 001.73-2.82L13.71 3.86a2 2 0 00-3.42 0z" />
-            </svg>
-            <div>
-              <p className="font-semibold">
-                {offer.duplicateStatus === 'EXACT_FILE_MATCH'
-                  ? 'Exact SHA-256 file duplicate detected'
-                  : 'Normalized field fingerprint duplicate detected'}
-              </p>
-              <p className="mt-0.5 text-xs">
-                Matches {dupCount > 0 ? dupCount : 'existing'} submission{dupCount === 1 ? '' : 's'} in
-                the registry. Other submitters&apos; private records remain sealed.
-              </p>
+        {/* Three Distinct Verification Pillars */}
+        <section className="mt-6 grid gap-4 border-b border-[#E5E2D9] pb-6 sm:grid-cols-3">
+          <div className="rounded border border-[#E5E2D9] bg-[#F7F6F2] p-4">
+            <p className="text-xs font-medium text-[#4A5056]">AI risk assessment</p>
+            <div className="mt-2">
+              <RiskBadge level={offer.riskLevel} label={`${offer.riskLevel ?? 'LOW'} (${score}/100)`} />
             </div>
+            <p className="mt-2 text-xs text-[#4A5056]">
+              Automated check of document red flags and HR domain alignment.
+            </p>
           </div>
-        )}
+
+          <div className="rounded border border-[#E5E2D9] bg-[#F7F6F2] p-4">
+            <p className="text-xs font-medium text-[#4A5056]">Duplicate detection</p>
+            <div className="mt-2">
+              <RiskBadge
+                level={offer.duplicateStatus && offer.duplicateStatus !== 'UNIQUE' ? 'HIGH' : 'LOW'}
+                label={
+                  offer.duplicateStatus === 'EXACT_FILE_MATCH'
+                    ? `Exact match (${dupCount})`
+                    : offer.duplicateStatus === 'FIELD_FINGERPRINT_MATCH'
+                      ? `Fingerprint match (${dupCount})`
+                      : 'Unique record'
+                }
+              />
+            </div>
+            <p className="mt-2 text-xs text-[#4A5056]">
+              Checked against SHA-256 file hashes and normalized field fingerprints.
+            </p>
+          </div>
+
+          <div className="rounded border border-[#E5E2D9] bg-[#F7F6F2] p-4">
+            <p className="text-xs font-medium text-[#4A5056]">Confirmed company verification</p>
+            <div className="mt-2">
+              <RiskBadge
+                level={isBlacklistMatch ? 'HIGH' : 'MEDIUM'}
+                label={isBlacklistMatch ? 'Blacklist flagged' : 'Unconfirmed by employer'}
+              />
+            </div>
+            <p className="mt-2 text-xs text-[#4A5056]">
+              Low AI risk does not constitute independent employer countersignature.
+            </p>
+          </div>
+        </section>
 
         <div className="mt-6 grid gap-8 border-b border-[#E5E2D9] pb-8 md:grid-cols-2">
           <section>
-            <h2 className="font-serif text-lg font-semibold text-[#14171A]">Risk signals</h2>
+            <h2 className="font-serif text-lg font-semibold text-[#14171A]">Explainable risk factors</h2>
             <ul className="mt-3 divide-y divide-[#E5E2D9] border-t border-[#E5E2D9] text-sm">
               {(offer.riskReasons ?? ['No risk signals recorded.']).map((reason, idx) => (
                 <li key={`${idx}-${reason.slice(0, 16)}`} className="flex items-start gap-2.5 py-2.5 text-[#14171A]">
@@ -349,7 +365,7 @@ export default function OfferDetailPage() {
           </section>
 
           <section>
-            <h2 className="font-serif text-lg font-semibold text-[#14171A]">Metadata ledger</h2>
+            <h2 className="font-serif text-lg font-semibold text-[#14171A]">Extraction metadata</h2>
             <dl className="mt-3 divide-y divide-[#E5E2D9] border-t border-[#E5E2D9] text-sm">
               {isOwner && (
                 <>
@@ -362,7 +378,7 @@ export default function OfferDetailPage() {
                     <dd className="text-right font-mono text-xs text-[#14171A]">{offer.hrEmail ?? '—'}</dd>
                   </div>
                   <div className="flex justify-between gap-4 py-2.5">
-                    <dt className="text-[#4A5056]">Source file</dt>
+                    <dt className="text-[#4A5056]">Source document</dt>
                     <dd className="truncate text-right text-[#14171A]">{offer.fileName ?? 'Manual entry'}</dd>
                   </div>
                   <div className="flex justify-between gap-4 py-2.5">
@@ -383,27 +399,16 @@ export default function OfferDetailPage() {
           </section>
         </div>
 
-        {/* Sealed Compensation Vault */}
+        {/* Compensation Access Vault */}
         <section className="mt-6 rounded border border-[#E5E2D9] bg-[#F7F6F2] p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <svg className="h-4 w-4 text-[#1B365D]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
-                <rect x="3" y="11" width="18" height="11" rx="2" />
-                <path strokeLinecap="round" d="M7 11V7a5 5 0 0110 0v4" />
-              </svg>
-              <h2 className="font-serif text-lg font-semibold text-[#14171A]">
-                Sealed compensation vault
-              </h2>
-            </div>
-            <span
-              className={`rounded border px-2.5 py-0.5 font-mono text-xs font-semibold ${
-                compensation
-                  ? 'border-[#16423C]/40 bg-[#16423C]/10 text-[#16423C]'
-                  : 'border-[#D4CFC4] bg-white text-[#4A5056]'
-              }`}
-            >
-              {compensation ? 'Unlocked' : 'Sealed'}
-            </span>
+            <h2 className="font-serif text-lg font-semibold text-[#14171A]">
+              Compensation access status
+            </h2>
+            <RiskBadge
+              level={compensation ? 'LOW' : 'MEDIUM'}
+              label={compensation ? 'Unlocked (authorized)' : 'Sealed (consent required)'}
+            />
           </div>
 
           {compensation ? (
@@ -435,7 +440,7 @@ export default function OfferDetailPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-serif text-lg font-semibold text-[#14171A]">
-                Share compensation with consent
+                Consent management
               </h2>
               <p className="mt-0.5 text-xs text-[#4A5056]">
                 Grant a specific HR or verifier email temporary access and revoke anytime.
@@ -446,7 +451,7 @@ export default function OfferDetailPage() {
               onClick={handleCopyLink}
               className="rounded border border-[#D4CFC4] bg-[#F7F6F2] px-3 py-1.5 text-xs font-medium text-[#14171A] hover:border-[#1B365D]"
             >
-              {copied ? 'Link copied' : 'Copy verification link'}
+              Copy verification link
             </button>
           </div>
 
@@ -510,20 +515,7 @@ export default function OfferDetailPage() {
                       <tr key={g.grantId}>
                         <td className="py-3 pr-4 font-mono text-xs text-[#14171A]">{g.recipientEmail}</td>
                         <td className="py-3 pr-4">
-                          <span
-                            className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-xs font-medium ${
-                              st === 'Active'
-                                ? 'border-[#16423C]/30 bg-[#16423C]/10 text-[#16423C]'
-                                : 'border-[#E5E2D9] bg-[#F7F6F2] text-[#4A5056]'
-                            }`}
-                          >
-                            <span
-                              className={`h-1.5 w-1.5 rounded-full ${
-                                st === 'Active' ? 'bg-[#16423C]' : 'bg-[#4A5056]'
-                              }`}
-                            />
-                            {st}
-                          </span>
+                          <RiskBadge level={st === 'Active' ? 'LOW' : 'MEDIUM'} label={st} />
                         </td>
                         <td className="py-3 pr-4 font-mono text-xs tabular-nums text-[#4A5056]">
                           {st === 'Active' ? formatExpiryCountdown(g.expiresAt) : '—'}
@@ -554,7 +546,7 @@ export default function OfferDetailPage() {
 
       {isOwner && auditLogs.length > 0 && (
         <section className="mt-6 rounded-md border border-[#E5E2D9] bg-white p-6 print:hidden">
-          <h2 className="font-serif text-lg font-semibold text-[#14171A]">Offer audit timeline</h2>
+          <h2 className="font-serif text-lg font-semibold text-[#14171A]">Audit timeline</h2>
           <ul className="mt-3 divide-y divide-[#E5E2D9] text-sm">
             {auditLogs.map((log) => (
               <li key={log.logId} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
