@@ -27,6 +27,7 @@ function formatReason(raw: string): string {
 
 export default function PublicBlacklistPage() {
   const [query, setQuery] = useState('');
+  const [category, setCategory] = useState<'ALL' | 'SECURITY_DEPOSIT_FEE' | 'FAKE_DOMAIN_IMPERSONATION' | 'FORGED_LETTER' | 'OTHER'>('ALL');
   const [entries, setEntries] = useState<BlacklistEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -52,11 +53,17 @@ export default function PublicBlacklistPage() {
       }
     }, 150);
 
-    return () => {
+    const visibleEntries =
+    category === 'ALL' ? entries : entries.filter((e) => e.reason.startsWith(category));
+
+  return () => {
       clearTimeout(timer);
       controller.abort();
     };
   }, [query]);
+
+  const visibleEntries =
+    category === 'ALL' ? entries : entries.filter((e) => e.reason.startsWith(category));
 
   return (
     <div className="min-h-screen bg-[#F7F6F2]">
@@ -105,7 +112,7 @@ export default function PublicBlacklistPage() {
           </p>
         </div>
 
-        <div className="mb-6">
+        <div className="mb-4">
           <label htmlFor="blacklistSearch" className="sr-only">
             Search blacklisted companies or domains
           </label>
@@ -119,6 +126,31 @@ export default function PublicBlacklistPage() {
           />
         </div>
 
+        <div className="mb-6 flex flex-wrap gap-1.5">
+          {(
+            [
+              { key: 'ALL', label: 'All classifications' },
+              { key: 'SECURITY_DEPOSIT_FEE', label: 'Security deposit / fee' },
+              { key: 'FAKE_DOMAIN_IMPERSONATION', label: 'Fake domain' },
+              { key: 'FORGED_LETTER', label: 'Forged letter' },
+              { key: 'OTHER', label: 'Other' },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setCategory(tab.key)}
+              className={`rounded border px-3 py-1 text-xs font-medium transition ${
+                category === tab.key
+                  ? 'border-[#1B365D] bg-[#1B365D] text-white'
+                  : 'border-[#E5E2D9] bg-white text-[#4A5056] hover:border-[#1B365D] hover:text-[#14171A]'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
         {error && (
           <div role="alert" className="mb-6 rounded border border-[#9E2A2B]/30 bg-[#9E2A2B]/10 px-4 py-3 text-sm text-[#9E2A2B]">
             {error}
@@ -127,7 +159,7 @@ export default function PublicBlacklistPage() {
 
         {loading ? (
           <LoadingSkeleton rows={3} />
-        ) : entries.length === 0 ? (
+        ) : visibleEntries.length === 0 ? (
           <EmptyState
             title="No matching blacklisted entities"
             description="Clear your search filter or report a suspicious recruiter from your dashboard."
@@ -136,7 +168,7 @@ export default function PublicBlacklistPage() {
           <>
             {/* Mobile card list */}
             <div className="space-y-3 md:hidden">
-              {entries.map((e) => (
+              {visibleEntries.map((e) => (
                 <div key={e.entryId} className="rounded-md border border-[#E5E2D9] bg-white p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div>
@@ -149,6 +181,11 @@ export default function PublicBlacklistPage() {
                     />
                   </div>
                   <p className="mt-2.5 text-xs leading-relaxed text-[#14171A]">{formatReason(e.reason)}</p>
+                  {e.updatedAt && (
+                    <p className="mt-2 font-mono text-[11px] tabular-nums text-[#4A5056]">
+                      Updated {new Date(e.updatedAt).toLocaleDateString()}
+                    </p>
+                  )}
                 </div>
               ))}
             </div>
@@ -161,17 +198,21 @@ export default function PublicBlacklistPage() {
                     <th className="px-5 py-3">Company or entity</th>
                     <th className="px-5 py-3">Domain</th>
                     <th className="px-5 py-3">Verified classification and reason</th>
+                    <th className="px-5 py-3">Updated</th>
                     <th className="px-5 py-3 text-right">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E5E2D9]">
-                  {entries.map((e) => (
+                  {visibleEntries.map((e) => (
                     <tr key={e.entryId} className="transition hover:bg-[#F7F6F2]/60">
                       <td className="px-5 py-4 font-medium text-[#14171A]">{e.companyName}</td>
                       <td className="whitespace-nowrap px-5 py-4 font-mono text-xs text-[#4A5056]">
                         {e.domain ?? '—'}
                       </td>
                       <td className="px-5 py-4 text-[#14171A]">{formatReason(e.reason)}</td>
+                      <td className="whitespace-nowrap px-5 py-4 font-mono text-xs tabular-nums text-[#4A5056]">
+                        {e.updatedAt ? new Date(e.updatedAt).toLocaleDateString() : '—'}
+                      </td>
                       <td className="px-5 py-4 text-right">
                         <RiskBadge
                           level="HIGH"

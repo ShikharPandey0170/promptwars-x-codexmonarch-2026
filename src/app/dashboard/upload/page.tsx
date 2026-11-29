@@ -586,6 +586,10 @@ export default function UploadOfferPage() {
               </div>
             </div>
 
+            <p className="rounded border border-[#E5E2D9] bg-[#F7F6F2] px-3.5 py-2 text-xs text-[#4A5056]">
+              AI extraction assists verification — it does not independently confirm employer identity.
+            </p>
+
             <button
               type="submit"
               disabled={saving}

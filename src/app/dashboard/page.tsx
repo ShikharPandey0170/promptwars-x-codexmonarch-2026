@@ -50,6 +50,7 @@ export default function DashboardPage() {
   const [pendingReportsCount, setPendingReportsCount] = useState(0);
   const [recentLogs, setRecentLogs] = useState<AuditItem[]>([]);
   const [watchlist, setWatchlist] = useState<BlacklistPreview[]>([]);
+  const [sharedOfferInput, setSharedOfferInput] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -260,8 +261,63 @@ export default function DashboardPage() {
         </div>
       </section>
 
-      {/* Quick Actions & Intake */}
-      {profile.role !== 'ADMIN' && (
+      {/* Role-Specific Primary Action Panel */}
+      {profile.role === 'HR' ? (
+        <section className="rounded-md border border-[#1B365D]/30 bg-white p-6">
+          <h2 className="font-serif text-lg font-semibold text-[#14171A]">
+            Open consent-shared offer certificate
+          </h2>
+          <p className="mt-1 text-xs text-[#4A5056]">
+            Paste a candidate&apos;s offer ID or shared verification URL to inspect risk signals and
+            unlock private compensation (requires active consent for {profile.email}).
+          </p>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const trimmed = sharedOfferInput.trim();
+              if (!trimmed) return;
+              const match = trimmed.match(/\/dashboard\/offers\/([^/?#]+)/);
+              const targetId = match ? match[1] : trimmed;
+              router.push(`/dashboard/offers/${encodeURIComponent(targetId)}`);
+            }}
+            className="mt-4 flex flex-col gap-3 sm:flex-row"
+          >
+            <label htmlFor="sharedOfferInput" className="sr-only">
+              Offer ID or verification link
+            </label>
+            <input
+              id="sharedOfferInput"
+              value={sharedOfferInput}
+              onChange={(e) => setSharedOfferInput(e.target.value)}
+              placeholder="demo-offer-genuine or https://.../dashboard/offers/..."
+              className="flex-1 rounded border border-[#D4CFC4] px-3.5 py-2 font-mono text-xs focus:border-[#1B365D] focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="rounded bg-[#1B365D] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#142947]"
+            >
+              Inspect certificate
+            </button>
+          </form>
+        </section>
+      ) : profile.role === 'ADMIN' ? (
+        <section className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-[#B45309]/40 bg-white px-6 py-5">
+          <div>
+            <h2 className="font-serif text-lg font-semibold text-[#14171A]">
+              Moderator review queue
+            </h2>
+            <p className="mt-0.5 text-xs text-[#4A5056]">
+              {pendingReportsCount} pending fraud {pendingReportsCount === 1 ? 'report' : 'reports'} awaiting evidence verification.
+            </p>
+          </div>
+          <Link
+            href="/dashboard/admin"
+            className="rounded bg-[#1B365D] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#142947]"
+          >
+            Review pending reports
+          </Link>
+        </section>
+      ) : (
         <section
           onClick={() => router.push('/dashboard/upload')}
           onKeyDown={(e) => {

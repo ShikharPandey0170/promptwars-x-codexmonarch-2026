@@ -94,12 +94,25 @@ export default function HomePage() {
                 >
                   Verify an Offer
                 </a>
+                <a
+                  href="#workflow"
+                  className="rounded border border-[#D4CFC4] bg-white px-5 py-2.5 text-sm font-medium text-[#14171A] transition hover:border-[#1B365D]"
+                >
+                  Explore the Platform
+                </a>
                 <Link
                   href="/blacklist"
-                  className="rounded border border-[#D4CFC4] bg-white px-5 py-2.5 text-sm font-medium text-[#14171A] transition hover:border-[#1B365D]"
+                  className="px-2 py-2 text-sm font-medium text-[#1B365D] underline underline-offset-4 hover:text-[#14171A]"
                 >
                   Explore the Blacklist
                 </Link>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 pt-2 font-mono text-[11px] text-[#4A5056]">
+                <span className="rounded border border-[#E5E2D9] bg-white px-2.5 py-1">SHA-256 Hashing</span>
+                <span className="rounded border border-[#E5E2D9] bg-white px-2.5 py-1">Gemini 2.5 Flash</span>
+                <span className="rounded border border-[#E5E2D9] bg-white px-2.5 py-1">Consent-Gated Vault</span>
+                <span className="rounded border border-[#E5E2D9] bg-white px-2.5 py-1">Append-Only Audit</span>
               </div>
             </div>
 
@@ -196,6 +209,38 @@ export default function HomePage() {
                   <p className="mt-2 text-sm leading-relaxed text-[#4A5056]">{step.body}</p>
                 </div>
               ))}
+            </div>
+
+            {/* Explainable Risk Scoring Breakdown */}
+            <div className="mt-8 rounded-md border border-[#E5E2D9] bg-[#F7F6F2] p-6">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#E5E2D9] pb-3">
+                <h3 className="font-serif text-lg font-semibold text-[#14171A]">
+                  Explainable risk scoring weights
+                </h3>
+                <span className="font-mono text-xs text-[#4A5056]">Deterministic 0–100 scale</span>
+              </div>
+              <div className="mt-4 grid gap-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
+                <div>
+                  <p className="font-mono font-semibold text-[#9E2A2B]">+75 points</p>
+                  <p className="mt-0.5 font-medium text-[#14171A]">Fee or deposit demands</p>
+                  <p className="mt-0.5 text-[#4A5056]">Laptop deposits, registration fees, or UPI payment requests.</p>
+                </div>
+                <div>
+                  <p className="font-mono font-semibold text-[#B45309]">+25 points</p>
+                  <p className="mt-0.5 font-medium text-[#14171A]">Free webmail HR contact</p>
+                  <p className="mt-0.5 text-[#4A5056]">Corporate offers sent from Gmail, Yahoo, or Outlook.</p>
+                </div>
+                <div>
+                  <p className="font-mono font-semibold text-[#B45309]">+20 points</p>
+                  <p className="mt-0.5 font-medium text-[#14171A]">Domain mismatch</p>
+                  <p className="mt-0.5 text-[#4A5056]">Registrable HR domain does not match company name.</p>
+                </div>
+                <div>
+                  <p className="font-mono font-semibold text-[#9E2A2B]">85+ floor</p>
+                  <p className="mt-0.5 font-medium text-[#14171A]">Verified blacklist hit</p>
+                  <p className="mt-0.5 text-[#4A5056]">Entity or domain confirmed in moderator-reviewed registry.</p>
+                </div>
+              </div>
             </div>
           </div>
         </section>

@@ -27,7 +27,7 @@ export function RiskScoreMeter({
   }
 
   return (
-    <div className="flex items-center gap-1.5" aria-label={`Risk meter ${clamped} out of 100`}>
+    <div role="img" className="flex items-center gap-1.5" aria-label={`Risk meter ${clamped} out of 100`}>
       {Array.from({ length: 10 }).map((_, idx) => (
         <span
           key={idx}

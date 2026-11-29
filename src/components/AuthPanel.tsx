@@ -271,7 +271,7 @@ export function AuthPanel() {
       </div>
 
       <div className="rounded-md border border-[#E5E2D9] bg-white p-4">
-        <p className="text-xs font-medium text-[#14171A]">Seeded demo credentials</p>
+        <p className="text-xs font-medium text-[#14171A]">Evaluator Quick-Fill (seeded demo accounts)</p>
         <div className="mt-2.5 grid grid-cols-3 gap-2">
           <button
             type="button"
