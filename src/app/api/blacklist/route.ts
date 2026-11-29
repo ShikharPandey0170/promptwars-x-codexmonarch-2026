@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { jsonWithCache } from '@/lib/api-utils';
 import { getAdminDb } from '@/lib/firebase-admin';
 
 export async function GET(request: Request) {
@@ -33,5 +33,5 @@ export async function GET(request: Request) {
 
   entries.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
 
-  return NextResponse.json({ entries });
+  return jsonWithCache({ entries }, { cache: 'public' });
 }

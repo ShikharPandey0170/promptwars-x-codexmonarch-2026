@@ -1,12 +1,7 @@
 import { RiskBadge } from '@/components/RiskBadge';
+import type { ConsentGrant } from '@/lib/types';
 
-export type ConsentGrant = {
-  grantId: string;
-  recipientEmail: string;
-  expiresAt: string;
-  revokedAt: string | null;
-  createdAt: string;
-};
+export type { ConsentGrant };
 
 const MS_PER_HOUR = 3_600_000;
 
@@ -72,7 +67,11 @@ export function ConsentManagementSection({
       </div>
 
       {consentError && (
-        <div role="alert" className="mt-4 rounded border border-[#9E2A2B]/30 bg-[#9E2A2B]/10 px-3 py-2 text-sm text-[#9E2A2B]">
+        <div
+          id="consent-error"
+          role="alert"
+          className="mt-4 rounded border border-[#9E2A2B]/30 bg-[#9E2A2B]/10 px-3 py-2 text-sm text-[#9E2A2B]"
+        >
           {consentError}
         </div>
       )}
@@ -85,6 +84,8 @@ export function ConsentManagementSection({
           id="recipientEmail"
           type="email"
           required
+          aria-invalid={Boolean(consentError)}
+          aria-describedby={consentError ? 'consent-error' : undefined}
           value={recipientEmail}
           onChange={(e) => onRecipientEmailChange(e.target.value)}
           placeholder="hr@company.com"
@@ -107,6 +108,7 @@ export function ConsentManagementSection({
         <button
           type="submit"
           disabled={granting}
+          aria-busy={granting}
           className="rounded bg-[#1B365D] px-4 py-2 text-sm font-medium text-white hover:bg-[#142947] disabled:opacity-50"
         >
           {granting ? 'Granting...' : 'Grant access'}
@@ -115,13 +117,14 @@ export function ConsentManagementSection({
 
       {grants.length > 0 && (
         <div className="mt-5 overflow-x-auto">
-          <table className="w-full text-left text-sm">
+          <table className="w-full text-left text-sm" aria-label="Consent grants">
+            <caption className="sr-only">Active and historical compensation consent grants</caption>
             <thead className="border-b border-[#E5E2D9] text-xs font-medium text-[#4A5056]">
               <tr>
-                <th className="py-2.5 pr-4">Recipient</th>
-                <th className="py-2.5 pr-4">Status</th>
-                <th className="py-2.5 pr-4">Expiry</th>
-                <th className="py-2.5 text-right">Action</th>
+                <th scope="col" className="py-2.5 pr-4">Recipient</th>
+                <th scope="col" className="py-2.5 pr-4">Status</th>
+                <th scope="col" className="py-2.5 pr-4">Expiry</th>
+                <th scope="col" className="py-2.5 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E5E2D9]">

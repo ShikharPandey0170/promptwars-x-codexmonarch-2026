@@ -2,6 +2,8 @@ import { ExtractedOfferSchema, type ExtractedOffer } from './schemas';
 
 const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 const GEMINI_ENDPOINT = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+const GEMINI_TIMEOUT_MS = 15_000;
+const GEMINI_MAX_OUTPUT_TOKENS = 1024;
 
 const EXTRACTION_PROMPT = [
   'Extract recruitment offer letter fields from the attached document.',
@@ -49,6 +51,59 @@ export class GeminiApiError extends Error {
   }
 }
 
+/** Strips ASCII control characters and trims extracted text fields safely. */
+export function sanitizeExtractedText(
+  value: string | null | undefined,
+  maxLength = 200,
+): string | null {
+  if (typeof value !== 'string') return null;
+  const cleaned = value.replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!cleaned) return null;
+  return cleaned.slice(0, maxLength);
+}
+
+/** Strips optional markdown code fences and parses + validates Gemini JSON output. */
+export function cleanAndParseGeminiJson(rawText: string): ExtractedOffer {
+  const trimmed = rawText.trim();
+  if (!trimmed) {
+    throw new Error('Gemini returned an empty response');
+  }
+
+  const unfenced = trimmed
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
+
+  let parsedJson: unknown;
+  try {
+    parsedJson = JSON.parse(unfenced);
+  } catch {
+    throw new Error('Gemini returned invalid JSON');
+  }
+
+  const validated = ExtractedOfferSchema.safeParse(parsedJson);
+  if (!validated.success) {
+    throw new Error('Gemini output did not match expected offer schema');
+  }
+
+  const d = validated.data;
+  return {
+    ...d,
+    company: sanitizeExtractedText(d.company, 160),
+    role: sanitizeExtractedText(d.role, 160),
+    candidateName: sanitizeExtractedText(d.candidateName, 160),
+    currency: sanitizeExtractedText(d.currency, 16),
+    joiningDate: sanitizeExtractedText(d.joiningDate, 32),
+    hrName: sanitizeExtractedText(d.hrName, 160),
+    hrEmail: sanitizeExtractedText(d.hrEmail, 160),
+    location: sanitizeExtractedText(d.location, 160),
+    redFlags: d.redFlags
+      .map((flag) => sanitizeExtractedText(flag, 300))
+      .filter((flag): flag is string => flag !== null),
+  };
+}
+
+/** Extracts structured offer letter fields from a document buffer using Gemini 2.5 Flash. */
 export async function extractOfferWithGemini(
   fileBytes: Buffer,
   mimeType: string,
@@ -66,7 +121,7 @@ export async function extractOfferWithGemini(
         'Content-Type': 'application/json',
         'x-goog-api-key': apiKey,
       },
-      signal: AbortSignal.timeout(25_000),
+      signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
       body: JSON.stringify({
         contents: [
           {
@@ -83,6 +138,7 @@ export async function extractOfferWithGemini(
         ],
         generationConfig: {
           temperature: 0,
+          maxOutputTokens: GEMINI_MAX_OUTPUT_TOKENS,
           responseMimeType: 'application/json',
           responseSchema: RESPONSE_SCHEMA,
         },
@@ -103,22 +159,14 @@ export async function extractOfferWithGemini(
   }
 
   const data = await res.json();
-  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  const candidate = data?.candidates?.[0];
+  if (candidate?.finishReason === 'MAX_TOKENS') {
+    throw new Error('Gemini output exceeded maxOutputTokens; extraction is incomplete');
+  }
+  const rawText = candidate?.content?.parts?.[0]?.text;
   if (typeof rawText !== 'string') {
     throw new Error('Gemini returned an empty response');
   }
 
-  let parsedJson: unknown;
-  try {
-    parsedJson = JSON.parse(rawText);
-  } catch {
-    throw new Error('Gemini returned invalid JSON');
-  }
-
-  const validated = ExtractedOfferSchema.safeParse(parsedJson);
-  if (!validated.success) {
-    throw new Error('Gemini output did not match expected offer schema');
-  }
-
-  return validated.data;
+  return cleanAndParseGeminiJson(rawText);
 }

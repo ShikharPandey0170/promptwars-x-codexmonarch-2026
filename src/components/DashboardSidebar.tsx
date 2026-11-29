@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { BrandMark } from './BrandMark';
@@ -25,9 +25,21 @@ export function DashboardSidebar({
   onSignOut: () => void;
 }) {
   const pathname = usePathname();
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
-    if (!mobileOpen) return;
+    if (!mobileOpen) {
+      if (previousFocusRef.current) {
+        previousFocusRef.current.focus();
+        previousFocusRef.current = null;
+      }
+      return;
+    }
+
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    closeButtonRef.current?.focus();
+
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === 'Escape') onCloseMobile();
     }
@@ -116,6 +128,7 @@ export function DashboardSidebar({
         <div className="flex items-center justify-between border-b border-[#E5E2D9] px-5 py-4">
           <BrandMark href="/dashboard" />
           <button
+            ref={closeButtonRef}
             type="button"
             onClick={onCloseMobile}
             aria-label="Close navigation menu"
@@ -137,6 +150,7 @@ export function DashboardSidebar({
               <Link
                 key={item.href}
                 href={item.href}
+                aria-current={active ? 'page' : undefined}
                 onClick={onCloseMobile}
                 className={`flex items-center justify-between rounded px-3 py-2 text-sm font-medium transition ${
                   active

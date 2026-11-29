@@ -1,15 +1,13 @@
-import { NextResponse } from 'next/server';
-import { parseJsonBody, sortByIsoDesc } from '@/lib/api-utils';
+import { jsonWithCache, parseJsonBody, sortByIsoDesc } from '@/lib/api-utils';
 import { requireAuth } from '@/lib/auth-server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import {
   computeOfferFingerprint,
+  normalizeText,
   scoreOfferRisk,
   type BlacklistMatchInput,
 } from '@/lib/risk-engine';
 import { SaveOfferBodySchema } from '@/lib/schemas';
-
-const MAX_BLACKLIST_SCAN = 500;
 
 export async function GET(request: Request) {
   const authResult = await requireAuth(request, ['CANDIDATE', 'HR', 'ADMIN']);
@@ -22,7 +20,7 @@ export async function GET(request: Request) {
 
   const offers = sortByIsoDesc(snap.docs.map((doc) => doc.data()));
 
-  return NextResponse.json({ offers });
+  return jsonWithCache({ offers }, { cache: 'private' });
 }
 
 export async function POST(request: Request) {
@@ -42,12 +40,37 @@ export async function POST(request: Request) {
     joiningDate,
   });
 
-  const blacklistSnap = await db
-    .collection('blacklist')
-    .select('companyName', 'normalizedCompany', 'domain')
-    .limit(MAX_BLACKLIST_SCAN)
-    .get();
-  const blacklistEntries = blacklistSnap.docs.map((d) => d.data() as BlacklistMatchInput);
+  const normalizedCompany = normalizeText(publicFields.company);
+  const hrDomain = publicFields.hrEmail
+    ? publicFields.hrEmail.split('@')[1]?.trim().toLowerCase() ?? ''
+    : '';
+
+  // Query only indexed blacklist matches (by normalizedCompany and domain) instead of scanning the collection.
+  const [companyBlSnap, domainBlSnap] = await Promise.all([
+    normalizedCompany
+      ? db
+          .collection('blacklist')
+          .where('normalizedCompany', '==', normalizedCompany)
+          .select('companyName', 'normalizedCompany', 'domain')
+          .get()
+      : Promise.resolve(null),
+    hrDomain
+      ? db
+          .collection('blacklist')
+          .where('domain', '==', hrDomain)
+          .select('companyName', 'normalizedCompany', 'domain')
+          .get()
+      : Promise.resolve(null),
+  ]);
+
+  const matchedBlacklist = new Map<string, BlacklistMatchInput>();
+  for (const snap of [companyBlSnap, domainBlSnap]) {
+    if (!snap) continue;
+    for (const d of snap.docs) {
+      matchedBlacklist.set(d.id, d.data() as BlacklistMatchInput);
+    }
+  }
+  const blacklistEntries = Array.from(matchedBlacklist.values());
   const risk = scoreOfferRisk({
     company: publicFields.company,
     ctc,
@@ -156,5 +179,5 @@ export async function POST(request: Request) {
     return docData;
   });
 
-  return NextResponse.json({ offer: offerDoc }, { status: 201 });
+  return jsonWithCache({ offer: offerDoc }, { status: 201, cache: 'private' });
 }

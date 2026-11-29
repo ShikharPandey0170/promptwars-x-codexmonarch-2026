@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { sortByIsoDesc } from '@/lib/api-utils';
+import { jsonWithCache, sortByIsoDesc } from '@/lib/api-utils';
 import { requireAuth } from '@/lib/auth-server';
 import { findActiveConsent, type ConsentGrantRecord } from '@/lib/consent-utils';
 import { getAdminDb } from '@/lib/firebase-admin';
@@ -103,11 +103,14 @@ export async function GET(
         createdAt: rawOffer.createdAt,
       };
 
-  return NextResponse.json({
-    offer,
-    compensation,
-    isOwner,
-    hasActiveConsent: activeGrant !== null,
-    auditLogs,
-  });
+  return jsonWithCache(
+    {
+      offer,
+      compensation,
+      isOwner,
+      hasActiveConsent: activeGrant !== null,
+      auditLogs,
+    },
+    { cache: 'private' },
+  );
 }

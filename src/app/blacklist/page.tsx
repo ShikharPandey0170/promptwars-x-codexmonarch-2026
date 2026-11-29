@@ -1,21 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { BrandMark } from '@/components/BrandMark';
 import { EmptyState } from '@/components/EmptyState';
 import { LoadingSkeleton } from '@/components/LoadingSkeleton';
 import { PageHeader } from '@/components/PageHeader';
 import { RiskBadge } from '@/components/RiskBadge';
-
-type BlacklistEntry = {
-  entryId: string;
-  companyName: string;
-  domain: string | null;
-  reason: string;
-  evidenceCount: number;
-  updatedAt: string;
-};
+import type { BlacklistEntry } from '@/lib/types';
 
 function formatReason(raw: string): string {
   return raw
@@ -53,17 +45,16 @@ export default function PublicBlacklistPage() {
       }
     }, 150);
 
-    const visibleEntries =
-    category === 'ALL' ? entries : entries.filter((e) => e.reason.startsWith(category));
-
   return () => {
       clearTimeout(timer);
       controller.abort();
     };
   }, [query]);
 
-  const visibleEntries =
-    category === 'ALL' ? entries : entries.filter((e) => e.reason.startsWith(category));
+  const visibleEntries = useMemo(
+    () => (category === 'ALL' ? entries : entries.filter((e) => e.reason.startsWith(category))),
+    [entries, category],
+  );
 
   return (
     <div className="min-h-screen bg-[#F7F6F2]">
@@ -126,7 +117,7 @@ export default function PublicBlacklistPage() {
           />
         </div>
 
-        <div className="mb-6 flex flex-wrap gap-1.5">
+        <div className="mb-6 flex flex-wrap gap-1.5" role="group" aria-label="Filter by classification">
           {(
             [
               { key: 'ALL', label: 'All classifications' },
@@ -139,6 +130,7 @@ export default function PublicBlacklistPage() {
             <button
               key={tab.key}
               type="button"
+              aria-pressed={category === tab.key}
               onClick={() => setCategory(tab.key)}
               className={`rounded border px-3 py-1 text-xs font-medium transition ${
                 category === tab.key
@@ -157,8 +149,14 @@ export default function PublicBlacklistPage() {
           </div>
         )}
 
+        <p role="status" aria-live="polite" className="sr-only">
+          {loading ? 'Searching blacklist' : `Showing ${visibleEntries.length} blacklisted entities`}
+        </p>
+
         {loading ? (
-          <LoadingSkeleton rows={3} />
+          <div aria-busy="true">
+            <LoadingSkeleton rows={3} />
+          </div>
         ) : visibleEntries.length === 0 ? (
           <EmptyState
             title="No matching blacklisted entities"
@@ -192,14 +190,15 @@ export default function PublicBlacklistPage() {
 
             {/* Desktop table */}
             <div className="hidden overflow-x-auto rounded-md border border-[#E5E2D9] bg-white md:block">
-              <table className="w-full text-left text-sm">
+              <table className="w-full text-left text-sm" aria-label="Blacklisted entities">
+                <caption className="sr-only">Verified fraudulent companies and recruiter domains</caption>
                 <thead className="border-b border-[#E5E2D9] bg-[#F7F6F2] text-xs font-medium text-[#4A5056]">
                   <tr>
-                    <th className="px-5 py-3">Company or entity</th>
-                    <th className="px-5 py-3">Domain</th>
-                    <th className="px-5 py-3">Verified classification and reason</th>
-                    <th className="px-5 py-3">Updated</th>
-                    <th className="px-5 py-3 text-right">Status</th>
+                    <th scope="col" className="px-5 py-3">Company or entity</th>
+                    <th scope="col" className="px-5 py-3">Domain</th>
+                    <th scope="col" className="px-5 py-3">Verified classification and reason</th>
+                    <th scope="col" className="px-5 py-3">Updated</th>
+                    <th scope="col" className="px-5 py-3 text-right">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E5E2D9]">

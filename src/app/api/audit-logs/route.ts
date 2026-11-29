@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { jsonWithCache } from '@/lib/api-utils';
 import { requireAuth } from '@/lib/auth-server';
 import { getAdminDb } from '@/lib/firebase-admin';
 
@@ -17,7 +17,7 @@ export async function GET(request: Request) {
       .orderBy('createdAt', 'desc')
       .limit(MAX_AUDIT_LOGS)
       .get();
-    return NextResponse.json({ logs: snap.docs.map((d) => d.data()) });
+    return jsonWithCache({ logs: snap.docs.map((d) => d.data()) }, { cache: 'private' });
   }
 
   // Scope to events on the user's own offers or performed by the user, avoiding composite index requirements.
@@ -49,5 +49,5 @@ export async function GET(request: Request) {
     .sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')))
     .slice(0, MAX_AUDIT_LOGS);
 
-  return NextResponse.json({ logs });
+  return jsonWithCache({ logs }, { cache: 'private' });
 }

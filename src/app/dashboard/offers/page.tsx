@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged } from 'firebase/auth';
@@ -9,21 +9,9 @@ import { LoadingSkeleton } from '@/components/LoadingSkeleton';
 import { PageHeader } from '@/components/PageHeader';
 import { RiskBadge } from '@/components/RiskBadge';
 import { RiskScoreMeter } from '@/components/RiskScoreMeter';
+import { authFetchJson } from '@/lib/client-api';
 import { getClientAuth } from '@/lib/firebase-client';
-
-type OfferItem = {
-  offerId: string;
-  company: string;
-  role: string;
-  candidateName: string;
-  location: string | null;
-  status: string;
-  riskScore?: number;
-  riskLevel?: 'LOW' | 'MEDIUM' | 'HIGH';
-  verdict?: string;
-  duplicateStatus?: 'UNIQUE' | 'EXACT_FILE_MATCH' | 'FIELD_FINGERPRINT_MATCH';
-  createdAt: string;
-};
+import type { OfferSummary } from '@/lib/types';
 
 type OfferFilter = 'ALL' | 'GENUINE' | 'FLAGGED' | 'DUPLICATES';
 
@@ -35,7 +23,7 @@ function accentBorderClass(level?: string): string {
 
 export default function MyOffersPage() {
   const router = useRouter();
-  const [offers, setOffers] = useState<OfferItem[]>([]);
+  const [offers, setOffers] = useState<OfferSummary[]>([]);
   const [filter, setFilter] = useState<OfferFilter>('ALL');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -58,14 +46,10 @@ export default function MyOffersPage() {
       setLoading(true);
 
       try {
-        const token = await user.getIdToken();
-        if (signal.aborted) return;
-        const res = await fetch('/api/offers', {
-          headers: { Authorization: `Bearer ${token}` },
+        const data = await authFetchJson<{ offers?: OfferSummary[] }>(user, '/api/offers', {
           signal,
+          fallbackError: 'Failed to load offers',
         });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(data.error || 'Failed to load offers');
         if (currentGen === generation && !signal.aborted) setOffers(data.offers ?? []);
       } catch (err) {
         if (currentGen === generation && !signal.aborted) {
@@ -83,19 +67,28 @@ export default function MyOffersPage() {
     };
   }, [router]);
 
-  const counts = {
-    ALL: offers.length,
-    GENUINE: offers.filter((o) => o.riskLevel === 'LOW').length,
-    FLAGGED: offers.filter((o) => o.riskLevel === 'MEDIUM' || o.riskLevel === 'HIGH').length,
-    DUPLICATES: offers.filter((o) => o.duplicateStatus && o.duplicateStatus !== 'UNIQUE').length,
-  };
+  const counts = useMemo(
+    () => ({
+      ALL: offers.length,
+      GENUINE: offers.filter((o) => o.riskLevel === 'LOW').length,
+      FLAGGED: offers.filter((o) => o.riskLevel === 'MEDIUM' || o.riskLevel === 'HIGH').length,
+      DUPLICATES: offers.filter((o) => o.duplicateStatus && o.duplicateStatus !== 'UNIQUE').length,
+    }),
+    [offers],
+  );
 
-  const visibleOffers = offers.filter((o) => {
-    if (filter === 'GENUINE') return o.riskLevel === 'LOW';
-    if (filter === 'FLAGGED') return o.riskLevel === 'MEDIUM' || o.riskLevel === 'HIGH';
-    if (filter === 'DUPLICATES') return Boolean(o.duplicateStatus && o.duplicateStatus !== 'UNIQUE');
-    return true;
-  });
+  const visibleOffers = useMemo(
+    () =>
+      offers.filter((o) => {
+        if (filter === 'GENUINE') return o.riskLevel === 'LOW';
+        if (filter === 'FLAGGED') return o.riskLevel === 'MEDIUM' || o.riskLevel === 'HIGH';
+        if (filter === 'DUPLICATES') {
+          return Boolean(o.duplicateStatus && o.duplicateStatus !== 'UNIQUE');
+        }
+        return true;
+      }),
+    [offers, filter],
+  );
 
   const tabs: { key: OfferFilter; label: string }[] = [
     { key: 'ALL', label: 'All offers' },
@@ -119,11 +112,12 @@ export default function MyOffersPage() {
         }
       />
 
-      <div className="mb-6 flex flex-wrap gap-1.5">
+      <div className="mb-6 flex flex-wrap gap-1.5" role="group" aria-label="Filter offers">
         {tabs.map((tab) => (
           <button
             key={tab.key}
             type="button"
+            aria-pressed={filter === tab.key}
             onClick={() => setFilter(tab.key)}
             className={`inline-flex items-center gap-2 rounded border px-3 py-1.5 text-xs font-medium transition ${
               filter === tab.key
@@ -149,8 +143,14 @@ export default function MyOffersPage() {
         </div>
       )}
 
+      <p role="status" aria-live="polite" className="sr-only">
+        {loading ? 'Loading offers' : `Showing ${visibleOffers.length} offers`}
+      </p>
+
       {loading ? (
-        <LoadingSkeleton rows={3} />
+        <div aria-busy="true">
+          <LoadingSkeleton rows={3} />
+        </div>
       ) : visibleOffers.length === 0 ? (
         <EmptyState
           title={offers.length === 0 ? 'No offers uploaded yet' : 'No offers match this filter'}

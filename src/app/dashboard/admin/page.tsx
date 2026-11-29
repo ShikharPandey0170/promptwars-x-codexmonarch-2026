@@ -1,20 +1,15 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { AdminReportCard, type AdminReport } from '@/components/AdminReportCard';
 import { PageHeader } from '@/components/PageHeader';
 import { RiskBadge } from '@/components/RiskBadge';
 import { ToastNotification } from '@/components/ToastNotification';
+import { authFetchJson } from '@/lib/client-api';
 import { getClientAuth } from '@/lib/firebase-client';
-
-type AuditEntry = {
-  logId: string;
-  action: string;
-  actorRole?: string;
-  createdAt: string;
-};
+import type { AuditLogEntry } from '@/lib/types';
 
 const MAX_RECENT_AUDIT_ITEMS = 15;
 
@@ -23,7 +18,7 @@ export default function AdminModerationPage() {
   const [user, setUser] = useState<User | null>(null);
   const [reports, setReports] = useState<AdminReport[]>([]);
   const [statusFilter, setStatusFilter] = useState<'PENDING' | 'APPROVED' | 'REJECTED' | 'ALL'>('PENDING');
-  const [logs, setLogs] = useState<AuditEntry[]>([]);
+  const [logs, setLogs] = useState<AuditLogEntry[]>([]);
   const [notesById, setNotesById] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -95,17 +90,11 @@ export default function AdminModerationPage() {
     setNotice(null);
     setBusyId(reportId);
     try {
-      const token = await user.getIdToken();
-      const res = await fetch(`/api/admin/reports/${reportId}/review`, {
+      await authFetchJson(user, `/api/admin/reports/${reportId}/review`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ decision, adminNotes }),
+        body: { decision, adminNotes },
+        fallbackError: 'Review action failed',
       });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || 'Review action failed');
       setNotice(
         decision === 'APPROVED'
           ? 'Report approved. Entity added to public blacklist and matching offers re-scored.'
@@ -119,6 +108,21 @@ export default function AdminModerationPage() {
     }
   }
 
+  const tabCounts = useMemo(
+    () => ({
+      PENDING: reports.filter((r) => r.status === 'PENDING').length,
+      APPROVED: reports.filter((r) => r.status === 'APPROVED').length,
+      REJECTED: reports.filter((r) => r.status === 'REJECTED').length,
+      ALL: reports.length,
+    }),
+    [reports],
+  );
+
+  const visibleReports = useMemo(
+    () => (statusFilter === 'ALL' ? reports : reports.filter((r) => r.status === statusFilter)),
+    [reports, statusFilter],
+  );
+
   return (
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
       <ToastNotification message={notice} onDismiss={() => setNotice(null)} />
@@ -129,7 +133,7 @@ export default function AdminModerationPage() {
           <div className="flex items-center gap-2 font-mono text-xs tabular-nums">
             <RiskBadge
               level="MEDIUM"
-              label={`Pending: ${reports.filter((r) => r.status === 'PENDING').length}`}
+              label={`Pending: ${tabCounts.PENDING}`}
             />
             <span className="rounded border border-[#E5E2D9] bg-white px-2.5 py-1 text-[#4A5056]">
               Audit events: {logs.length}
@@ -160,16 +164,16 @@ export default function AdminModerationPage() {
           <section className="space-y-4 lg:col-span-2">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-serif text-lg font-semibold text-[#14171A]">
-                Fraud reports ({statusFilter === 'ALL' ? reports.length : reports.filter((r) => r.status === statusFilter).length})
+                Fraud reports ({tabCounts[statusFilter]})
               </h2>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter fraud reports">
                 {(['PENDING', 'APPROVED', 'REJECTED', 'ALL'] as const).map((tab) => {
-                  const count =
-                    tab === 'ALL' ? reports.length : reports.filter((r) => r.status === tab).length;
+                  const count = tabCounts[tab];
                   return (
                     <button
                       key={tab}
                       type="button"
+                      aria-pressed={statusFilter === tab}
                       onClick={() => setStatusFilter(tab)}
                       className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs font-medium transition ${
                         statusFilter === tab
@@ -191,17 +195,15 @@ export default function AdminModerationPage() {
               </div>
             </div>
 
-            {(() => {
-              const visibleReports =
-                statusFilter === 'ALL' ? reports : reports.filter((r) => r.status === statusFilter);
-              if (visibleReports.length === 0) {
-                return (
-                  <div className="rounded-md border border-dashed border-[#D4CFC4] bg-white p-10 text-center text-sm text-[#4A5056]">
-                    No {statusFilter === 'ALL' ? '' : statusFilter.toLowerCase()} fraud reports.
-                  </div>
-                );
-              }
-              return visibleReports.map((r) => (
+            <p role="status" aria-live="polite" className="sr-only">
+              Showing {visibleReports.length} fraud reports
+            </p>
+            {visibleReports.length === 0 ? (
+              <div className="rounded-md border border-dashed border-[#D4CFC4] bg-white p-10 text-center text-sm text-[#4A5056]">
+                No {statusFilter === 'ALL' ? '' : statusFilter.toLowerCase()} fraud reports.
+              </div>
+            ) : (
+              visibleReports.map((r) => (
                 <AdminReportCard
                   key={r.reportId}
                   report={r}
@@ -212,8 +214,8 @@ export default function AdminModerationPage() {
                   }
                   onReview={handleReview}
                 />
-              ));
-            })()}
+              ))
+            )}
           </section>
 
           <section className="rounded-md border border-[#E5E2D9] bg-white p-5">
