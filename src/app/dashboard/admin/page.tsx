@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { getClientAuth } from '@/lib/firebase-client';
@@ -40,6 +39,7 @@ export default function AdminModerationPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const loadQueue = useCallback(async (u: User) => {
     const token = await u.getIdToken();
@@ -84,11 +84,12 @@ export default function AdminModerationPage() {
     if (!user) return;
     const adminNotes = (notesById[reportId] ?? '').trim();
     if (adminNotes.length < 3) {
-      setError('Please enter admin notes (at least 3 characters) before deciding.');
+      setError('Please enter moderator verification notes (at least 3 characters) before deciding.');
       return;
     }
 
     setError(null);
+    setNotice(null);
     setBusyId(reportId);
     try {
       const token = await user.getIdToken();
@@ -102,6 +103,11 @@ export default function AdminModerationPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Review action failed');
+      setNotice(
+        decision === 'APPROVED'
+          ? 'Report approved: entity added to public blacklist and matching offers re-scored.'
+          : 'Report rejected and logged to audit trail.',
+      );
       await loadQueue(user);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Review failed');
@@ -111,74 +117,72 @@ export default function AdminModerationPage() {
   }
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-10">
-      <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Admin Moderation Queue</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Review pending fraud reports. Approving a report blacklists the entity and re-scores matching offers.
-          </p>
-        </div>
-        <div className="flex gap-3">
-          <Link
-            href="/blacklist"
-            className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-          >
-            Public Blacklist
-          </Link>
-          <Link
-            href="/dashboard"
-            className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-          >
-            Dashboard
-          </Link>
-        </div>
+    <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+      <div className="mb-8 border-b border-slate-200 pb-5">
+        <h1 className="text-2xl font-bold tracking-tight text-[#0F172A]">Admin Moderation Queue</h1>
+        <p className="mt-1 text-sm text-slate-600">
+          Review pending fraud reports. Approving a report blacklists the entity and re-scores matching offers.
+        </p>
       </div>
 
       {error && (
-        <div className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+        <div role="alert" className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
           {error}
         </div>
       )}
 
+      {notice && (
+        <div className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-900">
+          {notice}
+        </div>
+      )}
+
       {loading ? (
-        <p className="py-12 text-center text-sm text-slate-600">Loading moderation queue...</p>
+        <div className="grid gap-6 lg:grid-cols-3">
+          <div className="h-64 animate-pulse rounded-xl border border-slate-200 bg-white lg:col-span-2" />
+          <div className="h-64 animate-pulse rounded-xl border border-slate-200 bg-white" />
+        </div>
       ) : (
         <div className="grid gap-8 lg:grid-cols-3">
           <section className="space-y-4 lg:col-span-2">
-            <h2 className="text-base font-semibold text-slate-900">
+            <h2 className="text-base font-semibold text-[#0F172A]">
               Pending Fraud Reports ({reports.length})
             </h2>
             {reports.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">
-                No pending fraud reports.
+              <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-600">
+                All caught up — no pending fraud reports in the queue.
               </div>
             ) : (
               reports.map((r) => (
-                <div key={r.reportId} className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
+                <div key={r.reportId} className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
-                      <h3 className="text-base font-semibold text-slate-900">{r.companyName}</h3>
-                      <p className="text-xs text-slate-500">
+                      <h3 className="text-base font-semibold text-[#0F172A]">{r.companyName}</h3>
+                      <p className="font-mono text-xs text-slate-500">
                         {r.reasonCategory}
                         {r.hrEmail ? ` · ${r.hrEmail}` : ''} · {new Date(r.createdAt).toLocaleString()}
                       </p>
                     </div>
-                    <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                    <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800 ring-1 ring-amber-200">
                       PENDING
                     </span>
                   </div>
 
                   <p className="mt-3 text-sm text-slate-700">{r.description}</p>
-                  <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-700">
-                    <strong>Evidence:</strong> {r.evidenceSummary}
-                  </p>
-                  {r.evidenceOfferSnapshot && (
-                    <p className="mt-2 font-mono text-xs text-slate-500">
-                      Offer {r.evidenceOfferSnapshot.offerId} · Risk {r.evidenceOfferSnapshot.riskScore ?? '—'}/100 (
-                      {r.evidenceOfferSnapshot.verdict ?? '—'})
+                  <div className="mt-3 rounded-lg border border-slate-100 bg-slate-50 p-3 text-xs text-slate-700">
+                    <p>
+                      <strong>Evidence:</strong> {r.evidenceSummary}
                     </p>
-                  )}
+                    {r.evidenceOfferSnapshot && (
+                      <p className="mt-1 font-mono text-[11px] text-slate-600">
+                        Offer {r.evidenceOfferSnapshot.offerId} · Hash:{' '}
+                        {r.evidenceOfferSnapshot.fileHash
+                          ? `${r.evidenceOfferSnapshot.fileHash.slice(0, 14)}...`
+                          : 'N/A'}{' '}
+                        · Risk {r.evidenceOfferSnapshot.riskScore ?? '—'}/100
+                      </p>
+                    )}
+                  </div>
 
                   <div className="mt-4 space-y-3">
                     <label htmlFor={`notes-${r.reportId}`} className="sr-only">
@@ -188,25 +192,25 @@ export default function AdminModerationPage() {
                       id={`notes-${r.reportId}`}
                       value={notesById[r.reportId] ?? ''}
                       onChange={(e) => setNotesById({ ...notesById, [r.reportId]: e.target.value })}
-                      placeholder="Verification notes (required)"
-                      className="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+                      placeholder="Enter moderator verification notes (required)"
+                      className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#3730A3] focus:outline-none"
                     />
-                    <div className="flex gap-2">
+                    <div className="flex flex-wrap gap-2.5">
                       <button
                         type="button"
                         disabled={busyId === r.reportId}
                         onClick={() => handleReview(r.reportId, 'APPROVED')}
-                        className="rounded-lg bg-red-700 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-red-800 disabled:opacity-50"
+                        className="rounded-lg bg-red-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-red-800 disabled:opacity-50"
                       >
-                        Approve &amp; Blacklist
+                        {busyId === r.reportId ? 'Processing...' : 'Approve & Blacklist'}
                       </button>
                       <button
                         type="button"
                         disabled={busyId === r.reportId}
                         onClick={() => handleReview(r.reportId, 'REJECTED')}
-                        className="rounded-lg border border-slate-300 px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                        className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
                       >
-                        Reject
+                        Reject Report
                       </button>
                     </div>
                   </div>
@@ -216,12 +220,12 @@ export default function AdminModerationPage() {
           </section>
 
           <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-            <h2 className="text-base font-semibold text-slate-900">Recent Audit Activity</h2>
+            <h2 className="text-base font-semibold text-[#0F172A]">Recent Audit Activity</h2>
             <ul className="mt-3 divide-y divide-slate-100 text-xs">
               {logs.map((l) => (
-                <li key={l.logId} className="py-2">
-                  <span className="font-mono font-semibold text-slate-900">{l.action}</span>
-                  <p className="tabular-nums text-slate-500">
+                <li key={l.logId} className="py-2.5">
+                  <span className="font-mono font-semibold text-[#0F172A]">{l.action}</span>
+                  <p className="mt-0.5 font-mono tabular-nums text-slate-500">
                     {l.actorRole ?? 'USER'} · {new Date(l.createdAt).toLocaleString()}
                   </p>
                 </li>
