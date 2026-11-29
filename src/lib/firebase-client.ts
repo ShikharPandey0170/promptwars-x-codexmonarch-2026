@@ -1,7 +1,6 @@
 import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
 import { getAuth, type Auth } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
-import { getStorage, type FirebaseStorage } from 'firebase/storage';
 
 function getClientApp(): FirebaseApp {
   if (getApps().length > 0) return getApp();
@@ -27,8 +26,4 @@ export function getClientAuth(): Auth {
 
 export function getClientDb(): Firestore {
   return getFirestore(getClientApp());
-}
-
-export function getClientStorage(): FirebaseStorage {
-  return getStorage(getClientApp());
 }

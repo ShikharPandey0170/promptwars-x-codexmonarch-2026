@@ -27,3 +27,57 @@ export const UserProfileSchema = z.object({
 });
 
 export type UserProfile = z.infer<typeof UserProfileSchema>;
+
+export const ExtractedOfferSchema = z.object({
+  company: z.string().nullable(),
+  role: z.string().nullable(),
+  candidateName: z.string().nullable(),
+  ctc: z.number().finite().nonnegative().nullable(),
+  currency: z.string().nullable(),
+  joiningDate: z.string().nullable(),
+  hrName: z.string().nullable(),
+  hrEmail: z.string().nullable(),
+  location: z.string().nullable(),
+  redFlags: z.array(z.string()).default([]),
+});
+
+export type ExtractedOffer = z.infer<typeof ExtractedOfferSchema>;
+
+const optionalTrimmedString = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullable()
+    .optional()
+    .transform((v) => (v && v.length > 0 ? v : null));
+
+export const SaveOfferBodySchema = z.object({
+  company: z.string().trim().min(1, 'Company is required').max(120),
+  role: z.string().trim().min(1, 'Role is required').max(120),
+  candidateName: z.string().trim().min(1, 'Candidate name is required').max(120),
+  ctc: z.number().finite().nonnegative('CTC must be 0 or greater'),
+  currency: z.string().trim().min(1, 'Currency is required').max(10),
+  joiningDate: optionalTrimmedString(40),
+  hrName: optionalTrimmedString(120),
+  hrEmail: z
+    .string()
+    .trim()
+    .email('Invalid HR email')
+    .nullable()
+    .optional()
+    .or(z.literal('').transform(() => null))
+    .transform((v) => v ?? null),
+  location: optionalTrimmedString(120),
+  redFlags: z.array(z.string().trim().max(300)).max(20).default([]),
+  fileHash: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/i, 'Invalid SHA-256 hash')
+    .nullable()
+    .optional()
+    .transform((v) => v ?? null),
+  fileName: optionalTrimmedString(255),
+  mimeType: optionalTrimmedString(100),
+});
+
+export type SaveOfferBody = z.infer<typeof SaveOfferBodySchema>;
