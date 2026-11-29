@@ -59,10 +59,18 @@ service cloud.firestore {
       }
     }
 
+    match /consentGrants/{grantId} {
+      allow read: if isSignedIn()
+        && (resource.data.ownerUid == request.auth.uid
+          || (request.auth.token.email_verified == true
+            && resource.data.recipientEmail == request.auth.token.email)
+          || isAdmin());
+      allow write: if false;
+    }
+
     match /auditLogs/{logId} {
       allow read: if isAdmin();
-      allow create: if isSignedIn() && request.resource.data.actorUid == request.auth.uid;
-      allow update, delete: if false;
+      allow create, update, delete: if false; // Written exclusively by server Admin SDK.
     }
 
     match /fraudReports/{reportId} {

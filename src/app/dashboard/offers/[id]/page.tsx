@@ -1,21 +1,21 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { onAuthStateChanged } from 'firebase/auth';
+import { onAuthStateChanged, type User } from 'firebase/auth';
 import { getClientAuth } from '@/lib/firebase-client';
 
 type OfferDetail = {
   offerId: string;
   company: string;
   role: string;
-  candidateName: string;
+  candidateName?: string;
   location: string | null;
-  hrName: string | null;
-  hrEmail: string | null;
-  fileName: string | null;
-  fileHash: string | null;
+  hrName?: string | null;
+  hrEmail?: string | null;
+  fileName?: string | null;
+  fileHash?: string | null;
   status: string;
   riskScore?: number;
   riskLevel?: 'LOW' | 'MEDIUM' | 'HIGH';
@@ -32,6 +32,22 @@ type Compensation = {
   joiningDate: string | null;
 };
 
+type ConsentGrant = {
+  grantId: string;
+  recipientEmail: string;
+  expiresAt: string;
+  revokedAt: string | null;
+  createdAt: string;
+};
+
+type AuditEvent = {
+  logId: string;
+  action: string;
+  actorRole?: string;
+  metadata?: Record<string, unknown>;
+  createdAt: string;
+};
+
 function scoreBarColor(level?: string): string {
   if (level === 'HIGH') return 'bg-red-600';
   if (level === 'MEDIUM') return 'bg-amber-500';
@@ -44,40 +60,80 @@ function verdictPillColor(level?: string): string {
   return 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200';
 }
 
+function grantStatus(grant: ConsentGrant): 'Revoked' | 'Expired' | 'Active' {
+  if (grant.revokedAt) return 'Revoked';
+  if (new Date(grant.expiresAt).getTime() <= Date.now()) return 'Expired';
+  return 'Active';
+}
+
 export default function OfferDetailPage() {
   const router = useRouter();
   const params = useParams<{ id: string }>();
   const offerId = params.id;
 
+  const [user, setUser] = useState<User | null>(null);
   const [offer, setOffer] = useState<OfferDetail | null>(null);
   const [compensation, setCompensation] = useState<Compensation | null>(null);
+  const [isOwner, setIsOwner] = useState(false);
+  const [grants, setGrants] = useState<ConsentGrant[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const [recipientEmail, setRecipientEmail] = useState('');
+  const [expiresInHours, setExpiresInHours] = useState('72');
+  const [granting, setGranting] = useState(false);
+  const [revokingId, setRevokingId] = useState<string | null>(null);
+  const [consentError, setConsentError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const loadGrants = useCallback(
+    async (currentUser: User) => {
+      const token = await currentUser.getIdToken();
+      const res = await fetch(`/api/offers/${offerId}/consent`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setGrants(data.grants ?? []);
+      }
+    },
+    [offerId],
+  );
+
   useEffect(() => {
     let generation = 0;
-    const unsub = onAuthStateChanged(getClientAuth(), async (user) => {
+    const unsub = onAuthStateChanged(getClientAuth(), async (u) => {
       const currentGen = ++generation;
-      if (!user) {
+      if (!u) {
         router.replace('/');
         return;
       }
 
+      setUser(u);
       setOffer(null);
       setCompensation(null);
+      setGrants([]);
+      setAuditLogs([]);
       setError(null);
       setLoading(true);
 
       try {
-        const token = await user.getIdToken();
+        const token = await u.getIdToken();
         const res = await fetch(`/api/offers/${offerId}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Failed to load offer');
-        if (currentGen === generation) {
-          setOffer(data.offer ?? null);
-          setCompensation(data.compensation ?? null);
+        if (currentGen !== generation) return;
+
+        setOffer(data.offer ?? null);
+        setCompensation(data.compensation ?? null);
+        setIsOwner(Boolean(data.isOwner));
+        setAuditLogs(data.auditLogs ?? []);
+
+        if (data.isOwner) {
+          await loadGrants(u);
         }
       } catch (err) {
         if (currentGen === generation) {
@@ -92,7 +148,65 @@ export default function OfferDetailPage() {
       generation++;
       unsub();
     };
-  }, [offerId, router]);
+  }, [offerId, router, loadGrants]);
+
+  async function handleGrant(e: React.FormEvent) {
+    e.preventDefault();
+    if (!user) return;
+    setConsentError(null);
+    setGranting(true);
+
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(`/api/offers/${offerId}/consent`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          recipientEmail,
+          expiresInHours: Number(expiresInHours),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Failed to grant consent');
+
+      setRecipientEmail('');
+      await loadGrants(user);
+    } catch (err) {
+      setConsentError(err instanceof Error ? err.message : 'Unable to grant consent');
+    } finally {
+      setGranting(false);
+    }
+  }
+
+  async function handleRevoke(grantId: string) {
+    if (!user) return;
+    setConsentError(null);
+    setRevokingId(grantId);
+
+    try {
+      const token = await user.getIdToken();
+      const res = await fetch(`/api/offers/${offerId}/consent/${grantId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Failed to revoke consent');
+      await loadGrants(user);
+    } catch (err) {
+      setConsentError(err instanceof Error ? err.message : 'Unable to revoke consent');
+    } finally {
+      setRevokingId(null);
+    }
+  }
+
+  async function handleCopyLink() {
+    await navigator.clipboard.writeText(window.location.href);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
 
   if (loading) {
     return (
@@ -140,7 +254,7 @@ export default function OfferDetailPage() {
               {offer.role} — {offer.company}
             </h1>
             <p className="mt-1 text-sm text-slate-600">
-              Candidate: {offer.candidateName}
+              {offer.candidateName ? `Candidate: ${offer.candidateName}` : 'Verified Offer Summary'}
               {offer.location ? ` · ${offer.location}` : ''}
             </p>
           </div>
@@ -164,8 +278,8 @@ export default function OfferDetailPage() {
               : 'Matching offer fingerprint detected'}
           </p>
           <p className="mt-1 text-rose-800">
-            This offer matches {dupCount} existing submission{dupCount === 1 ? '' : 's'} in TrustOffer.
-            Other submitters&apos; private details remain hidden.
+            This offer matches {dupCount > 0 ? dupCount : 'existing'} submission
+            {dupCount === 1 ? '' : 's'} in TrustOffer. Other submitters&apos; private details remain hidden.
           </p>
         </div>
       )}
@@ -210,24 +324,30 @@ export default function OfferDetailPage() {
           <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
             <h2 className="text-base font-semibold text-slate-900">Offer Metadata</h2>
             <dl className="mt-4 space-y-2.5 text-sm">
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">HR Contact</dt>
-                <dd className="text-right font-medium text-slate-900">{offer.hrName ?? '—'}</dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">HR Email</dt>
-                <dd className="text-right font-medium text-slate-900">{offer.hrEmail ?? '—'}</dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">Document</dt>
-                <dd className="truncate text-right font-medium text-slate-900">{offer.fileName ?? 'Manual entry'}</dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-slate-500">File SHA-256</dt>
-                <dd className="font-mono text-xs text-slate-700">
-                  {offer.fileHash ? `${offer.fileHash.slice(0, 16)}...` : '—'}
-                </dd>
-              </div>
+              {isOwner && (
+                <>
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-slate-500">HR Contact</dt>
+                    <dd className="text-right font-medium text-slate-900">{offer.hrName ?? '—'}</dd>
+                  </div>
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-slate-500">HR Email</dt>
+                    <dd className="text-right font-medium text-slate-900">{offer.hrEmail ?? '—'}</dd>
+                  </div>
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-slate-500">Document</dt>
+                    <dd className="truncate text-right font-medium text-slate-900">
+                      {offer.fileName ?? 'Manual entry'}
+                    </dd>
+                  </div>
+                  <div className="flex justify-between gap-4">
+                    <dt className="text-slate-500">File SHA-256</dt>
+                    <dd className="font-mono text-xs text-slate-700">
+                      {offer.fileHash ? `${offer.fileHash.slice(0, 16)}...` : '—'}
+                    </dd>
+                  </div>
+                </>
+              )}
               <div className="flex justify-between gap-4">
                 <dt className="text-slate-500">Uploaded</dt>
                 <dd className="text-right tabular-nums text-slate-700">
@@ -253,13 +373,146 @@ export default function OfferDetailPage() {
                 </div>
               </dl>
             ) : (
-              <p className="mt-2 text-sm text-slate-500">
-                Hidden. Only the offer owner, ADMIN, or viewers with active consent can view compensation.
+              <p className="mt-2 text-sm text-slate-600">
+                Locked. Ask the candidate to grant consent for your verified account email to view compensation.
               </p>
             )}
           </div>
         </section>
       </div>
+
+      {isOwner && (
+        <section className="mt-8 rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                Share Compensation with Consent
+              </h2>
+              <p className="mt-0.5 text-sm text-slate-600">
+                Grant a specific HR or verifier email temporary access to your private compensation.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleCopyLink}
+              className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              {copied ? 'Copied Link' : 'Copy Verification Link'}
+            </button>
+          </div>
+
+          {consentError && (
+            <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+              {consentError}
+            </div>
+          )}
+
+          <form onSubmit={handleGrant} className="mt-4 flex flex-col gap-3 sm:flex-row">
+            <label htmlFor="recipientEmail" className="sr-only">
+              Recipient Email
+            </label>
+            <input
+              id="recipientEmail"
+              type="email"
+              required
+              value={recipientEmail}
+              onChange={(e) => setRecipientEmail(e.target.value)}
+              placeholder="hr@company.com"
+              className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+            />
+            <label htmlFor="expiresInHours" className="sr-only">
+              Expiry
+            </label>
+            <select
+              id="expiresInHours"
+              value={expiresInHours}
+              onChange={(e) => setExpiresInHours(e.target.value)}
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
+            >
+              <option value="24">24 hours</option>
+              <option value="72">3 days (72h)</option>
+              <option value="168">7 days</option>
+              <option value="720">30 days</option>
+            </select>
+            <button
+              type="submit"
+              disabled={granting}
+              className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+            >
+              {granting ? 'Granting...' : 'Grant Access'}
+            </button>
+          </form>
+
+          {grants.length > 0 && (
+            <div className="mt-5 overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-slate-200 text-xs font-semibold uppercase text-slate-500">
+                  <tr>
+                    <th className="py-2 pr-4">Recipient</th>
+                    <th className="py-2 pr-4">Status</th>
+                    <th className="py-2 pr-4">Expires</th>
+                    <th className="py-2 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {grants.map((g) => {
+                    const st = grantStatus(g);
+                    return (
+                      <tr key={g.grantId}>
+                        <td className="py-2.5 pr-4 font-medium text-slate-900">{g.recipientEmail}</td>
+                        <td className="py-2.5 pr-4">
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                              st === 'Active'
+                                ? 'bg-emerald-50 text-emerald-800'
+                                : 'bg-slate-100 text-slate-600'
+                            }`}
+                          >
+                            {st}
+                          </span>
+                        </td>
+                        <td className="py-2.5 pr-4 tabular-nums text-slate-600">
+                          {new Date(g.expiresAt).toLocaleString()}
+                        </td>
+                        <td className="py-2.5 text-right">
+                          {st === 'Active' ? (
+                            <button
+                              type="button"
+                              disabled={revokingId === g.grantId}
+                              onClick={() => handleRevoke(g.grantId)}
+                              className="text-xs font-semibold text-red-700 hover:underline disabled:opacity-50"
+                            >
+                              {revokingId === g.grantId ? 'Revoking...' : 'Revoke'}
+                            </button>
+                          ) : (
+                            <span className="text-xs text-slate-400">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
+      {isOwner && auditLogs.length > 0 && (
+        <section className="mt-6 rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+          <h2 className="text-base font-semibold text-slate-900">Offer Activity Timeline</h2>
+          <ul className="mt-3 divide-y divide-slate-100 text-sm">
+            {auditLogs.map((log) => (
+              <li key={log.logId} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                <span className="font-mono text-xs font-semibold text-slate-800">{log.action}</span>
+                <span className="tabular-nums text-xs text-slate-500">
+                  {new Date(log.createdAt).toLocaleString()}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </main>
   );
 }

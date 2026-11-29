@@ -18,31 +18,86 @@ export async function GET(
     return NextResponse.json({ error: 'Offer not found' }, { status: 404 });
   }
 
-  const offer = offerSnap.data()!;
-  const isOwner = offer.ownerUid === authResult.uid;
+  const rawOffer = offerSnap.data()!;
+  const isOwner = rawOffer.ownerUid === authResult.uid;
   const isAdmin = authResult.profile.role === 'ADMIN';
+  const requesterEmail = authResult.email.trim().toLowerCase();
 
-  let hasActiveConsent = false;
-  if (!isOwner && !isAdmin) {
-    const consentSnap = await offerRef.collection('consents').doc(authResult.uid).get();
-    if (consentSnap.exists) {
-      const c = consentSnap.data()!;
-      const notExpired = typeof c.expiresAt === 'string' && new Date(c.expiresAt).getTime() > Date.now();
-      hasActiveConsent = c.revoked === false && notExpired;
+  let activeGrant: { grantId: string } | null = null;
+  if (!isOwner && !isAdmin && requesterEmail) {
+    const grantsSnap = await db.collection('consentGrants').where('offerId', '==', id).get();
+    const nowMs = Date.now();
+    for (const doc of grantsSnap.docs) {
+      const g = doc.data();
+      const emailMatch = String(g.recipientEmail ?? '').toLowerCase() === requesterEmail;
+      const notRevoked = g.revokedAt === null || g.revokedAt === undefined;
+      const notExpired = typeof g.expiresAt === 'string' && new Date(g.expiresAt).getTime() > nowMs;
+      if (emailMatch && notRevoked && notExpired) {
+        activeGrant = { grantId: g.grantId ?? doc.id };
+        break;
+      }
     }
   }
 
-  if (!isOwner && !isAdmin && !hasActiveConsent) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-  }
-
+  const canViewCompensation = isOwner || isAdmin || activeGrant !== null;
   let compensation: unknown = null;
-  if (isOwner || isAdmin || hasActiveConsent) {
+  if (canViewCompensation) {
     const compSnap = await offerRef.collection('private').doc('compensation').get();
     if (compSnap.exists) {
       compensation = compSnap.data();
     }
   }
 
-  return NextResponse.json({ offer, compensation });
+  if (activeGrant && compensation) {
+    const now = new Date().toISOString();
+    const logRef = db.collection('auditLogs').doc();
+    await logRef.set({
+      logId: logRef.id,
+      action: 'COMPENSATION_ACCESSED',
+      actorUid: authResult.uid,
+      actorRole: authResult.profile.role,
+      targetType: 'OFFER',
+      targetId: id,
+      metadata: {
+        grantId: activeGrant.grantId,
+        offerId: id,
+        timestamp: now,
+      },
+      createdAt: now,
+    });
+  }
+
+  // Non-owners receive only the public verification summary (no candidate/HR PII or internal hashes).
+  const offer = isOwner || isAdmin
+    ? rawOffer
+    : {
+        offerId: rawOffer.offerId ?? id,
+        company: rawOffer.company,
+        role: rawOffer.role,
+        location: rawOffer.location ?? null,
+        status: rawOffer.status,
+        riskScore: rawOffer.riskScore,
+        riskLevel: rawOffer.riskLevel,
+        verdict: rawOffer.verdict,
+        riskReasons: rawOffer.riskReasons ?? [],
+        duplicateStatus: rawOffer.duplicateStatus ?? 'UNIQUE',
+        createdAt: rawOffer.createdAt,
+      };
+
+  let auditLogs: unknown[] = [];
+  if (isOwner || isAdmin) {
+    const logsSnap = await db.collection('auditLogs').where('targetId', '==', id).get();
+    auditLogs = logsSnap.docs
+      .map((d) => d.data())
+      .sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')))
+      .slice(0, 25);
+  }
+
+  return NextResponse.json({
+    offer,
+    compensation,
+    isOwner,
+    hasActiveConsent: activeGrant !== null,
+    auditLogs,
+  });
 }

@@ -81,3 +81,14 @@ export const SaveOfferBodySchema = z.object({
 });
 
 export type SaveOfferBody = z.infer<typeof SaveOfferBodySchema>;
+
+export const CreateConsentBodySchema = z.object({
+  recipientEmail: z
+    .string()
+    .trim()
+    .email('Valid recipient email is required')
+    .transform((v) => v.toLowerCase()),
+  expiresInHours: z.coerce.number().int().min(1).max(720).default(72),
+});
+
+export type CreateConsentBody = z.infer<typeof CreateConsentBodySchema>;

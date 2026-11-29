@@ -132,22 +132,30 @@ export default function DashboardPage() {
               Company: {profile.companyName}
             </p>
           )}
-          {profile.role !== 'ADMIN' && (
-            <div className="mt-5 flex flex-wrap gap-3">
-              <Link
-                href="/dashboard/upload"
-                className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
-              >
-                Upload Offer Letter
-              </Link>
-              <Link
-                href="/dashboard/offers"
-                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
-              >
-                View My Offers
-              </Link>
-            </div>
-          )}
+          <div className="mt-5 flex flex-wrap gap-3">
+            {profile.role !== 'ADMIN' && (
+              <>
+                <Link
+                  href="/dashboard/upload"
+                  className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+                >
+                  Upload Offer Letter
+                </Link>
+                <Link
+                  href="/dashboard/offers"
+                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                >
+                  View My Offers
+                </Link>
+              </>
+            )}
+            <Link
+              href="/dashboard/audit"
+              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+            >
+              Audit Log
+            </Link>
+          </div>
         </section>
       </main>
     </div>
