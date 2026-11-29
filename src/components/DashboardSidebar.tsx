@@ -153,7 +153,7 @@ export function DashboardSidebar({
         </nav>
       </div>
 
-      <div className="border-t border-[#E5E2D9] p-4">
+      <div className="border-t border-[#E5E2D9] p-4 pb-12 lg:pb-6">
         {profile && (
           <div className="mb-3 space-y-1">
             <p className="truncate text-xs font-semibold text-[#14171A]">{profile.displayName}</p>
@@ -181,9 +181,13 @@ export function DashboardSidebar({
       </aside>
 
       {mobileOpen && (
-        <div className="fixed inset-0 z-40 flex lg:hidden print:hidden">
-          <div className="fixed inset-0 bg-[#14171A]/30" onClick={onCloseMobile} aria-hidden="true" />
-          <div className="relative z-50 h-full w-64 border-r border-[#E5E2D9] bg-white shadow-lg">
+        <div className="fixed inset-0 z-50 flex lg:hidden print:hidden">
+          <div
+            className="fixed inset-0 bg-[#14171A]/50 backdrop-blur-[1px]"
+            onClick={onCloseMobile}
+            aria-hidden="true"
+          />
+          <div className="relative z-10 h-full w-64 border-r border-[#E5E2D9] bg-white shadow-xl">
             {navContent}
           </div>
         </div>

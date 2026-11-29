@@ -23,6 +23,13 @@ type FraudReportItem = {
   createdAt: string;
 };
 
+const CATEGORY_LABELS: Record<string, string> = {
+  SECURITY_DEPOSIT_FEE: 'Security deposit / fee request',
+  FAKE_DOMAIN_IMPERSONATION: 'Fake domain impersonation',
+  FORGED_LETTER: 'Forged offer letter',
+  OTHER: 'Other fraud',
+};
+
 function statusBadge(status: FraudReportItem['status']): string {
   if (status === 'APPROVED') return 'border-[#9E2A2B]/30 bg-[#9E2A2B]/10 text-[#9E2A2B]';
   if (status === 'REJECTED') return 'border-[#E5E2D9] bg-[#F7F6F2] text-[#4A5056]';
@@ -262,7 +269,7 @@ function ReportsContent() {
       <section>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-serif text-xl font-semibold text-[#14171A]">Submitted reports</h2>
-          <div className="flex rounded border border-[#E5E2D9] bg-white p-0.5 text-xs font-medium">
+          <div className="flex flex-wrap gap-1.5">
             {(['ALL', 'PENDING', 'APPROVED', 'REJECTED'] as const).map((tab) => {
               const count =
                 tab === 'ALL' ? reports.length : reports.filter((r) => r.status === tab).length;
@@ -271,17 +278,19 @@ function ReportsContent() {
                   key={tab}
                   type="button"
                   onClick={() => setFilter(tab)}
-                  className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 transition ${
-                    filter === tab ? 'bg-[#1B365D] text-white' : 'text-[#4A5056] hover:text-[#14171A]'
+                  className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-xs font-medium transition ${
+                    filter === tab
+                      ? 'border-[#1B365D] bg-[#1B365D] text-white'
+                      : 'border-[#E5E2D9] bg-white text-[#4A5056] hover:border-[#1B365D] hover:text-[#14171A]'
                   }`}
                 >
-                  <span>{tab}</span>
+                  <span>{tab === 'ALL' ? 'All' : tab.charAt(0) + tab.slice(1).toLowerCase()}</span>
                   <span
-                    className={`rounded px-1.5 py-0.2 font-mono text-[10px] tabular-nums ${
+                    className={`rounded px-1.5 py-0.5 font-mono text-[10px] tabular-nums ${
                       filter === tab ? 'bg-white/20 text-white' : 'bg-[#F7F6F2] text-[#14171A]'
                     }`}
                   >
-                    {count}
+                    {loading ? '—' : count}
                   </span>
                 </button>
               );
@@ -306,8 +315,8 @@ function ReportsContent() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h3 className="font-medium text-[#14171A]">{r.companyName}</h3>
-                    <p className="font-mono text-xs text-[#4A5056]">
-                      {r.reasonCategory} ({new Date(r.createdAt).toLocaleString()})
+                    <p className="text-xs text-[#4A5056]">
+                      {CATEGORY_LABELS[r.reasonCategory] ?? r.reasonCategory} ({new Date(r.createdAt).toLocaleString()})
                     </p>
                   </div>
                   <span className={`rounded border px-2.5 py-0.5 text-xs font-medium ${statusBadge(r.status)}`}>

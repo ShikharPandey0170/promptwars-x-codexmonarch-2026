@@ -17,6 +17,14 @@ type BlacklistEntry = {
   updatedAt: string;
 };
 
+function formatReason(raw: string): string {
+  return raw
+    .replace('SECURITY_DEPOSIT_FEE:', 'Security deposit / fee:')
+    .replace('FAKE_DOMAIN_IMPERSONATION:', 'Fake domain impersonation:')
+    .replace('FORGED_LETTER:', 'Forged offer letter:')
+    .replace('OTHER:', 'Other fraud:');
+}
+
 export default function PublicBlacklistPage() {
   const [query, setQuery] = useState('');
   const [entries, setEntries] = useState<BlacklistEntry[]>([]);
@@ -79,7 +87,11 @@ export default function PublicBlacklistPage() {
           actions={
             <RiskBadge
               level="HIGH"
-              label={loading ? 'Loading...' : `${entries.length} verified entities`}
+              label={
+                loading
+                  ? 'Loading...'
+                  : `${entries.length} verified ${entries.length === 1 ? 'entity' : 'entities'}`
+              }
             />
           }
         />
@@ -121,33 +133,57 @@ export default function PublicBlacklistPage() {
             description="Clear your search filter or report a suspicious recruiter from your dashboard."
           />
         ) : (
-          <div className="overflow-x-auto rounded-md border border-[#E5E2D9] bg-white">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-[#E5E2D9] bg-[#F7F6F2] text-xs font-medium text-[#4A5056]">
-                <tr>
-                  <th className="px-5 py-3">Company or entity</th>
-                  <th className="px-5 py-3">Domain</th>
-                  <th className="px-5 py-3">Verified classification and reason</th>
-                  <th className="px-5 py-3 text-right">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E5E2D9]">
-                {entries.map((e) => (
-                  <tr key={e.entryId} className="transition hover:bg-[#F7F6F2]/60">
-                    <td className="px-5 py-4 font-medium text-[#14171A]">{e.companyName}</td>
-                    <td className="px-5 py-4 font-mono text-xs text-[#4A5056]">{e.domain ?? '—'}</td>
-                    <td className="px-5 py-4 text-[#14171A]">{e.reason}</td>
-                    <td className="px-5 py-4 text-right">
-                      <RiskBadge
-                        level="HIGH"
-                        label={`${e.evidenceCount} ${e.evidenceCount === 1 ? 'report' : 'reports'}`}
-                      />
-                    </td>
+          <>
+            {/* Mobile card list */}
+            <div className="space-y-3 md:hidden">
+              {entries.map((e) => (
+                <div key={e.entryId} className="rounded-md border border-[#E5E2D9] bg-white p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-medium text-[#14171A]">{e.companyName}</p>
+                      <p className="mt-0.5 font-mono text-xs text-[#4A5056]">{e.domain ?? 'No domain'}</p>
+                    </div>
+                    <RiskBadge
+                      level="HIGH"
+                      label={`${e.evidenceCount} ${e.evidenceCount === 1 ? 'report' : 'reports'}`}
+                    />
+                  </div>
+                  <p className="mt-2.5 text-xs leading-relaxed text-[#14171A]">{formatReason(e.reason)}</p>
+                </div>
+              ))}
+            </div>
+
+            {/* Desktop table */}
+            <div className="hidden overflow-x-auto rounded-md border border-[#E5E2D9] bg-white md:block">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-[#E5E2D9] bg-[#F7F6F2] text-xs font-medium text-[#4A5056]">
+                  <tr>
+                    <th className="px-5 py-3">Company or entity</th>
+                    <th className="px-5 py-3">Domain</th>
+                    <th className="px-5 py-3">Verified classification and reason</th>
+                    <th className="px-5 py-3 text-right">Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-[#E5E2D9]">
+                  {entries.map((e) => (
+                    <tr key={e.entryId} className="transition hover:bg-[#F7F6F2]/60">
+                      <td className="px-5 py-4 font-medium text-[#14171A]">{e.companyName}</td>
+                      <td className="whitespace-nowrap px-5 py-4 font-mono text-xs text-[#4A5056]">
+                        {e.domain ?? '—'}
+                      </td>
+                      <td className="px-5 py-4 text-[#14171A]">{formatReason(e.reason)}</td>
+                      <td className="px-5 py-4 text-right">
+                        <RiskBadge
+                          level="HIGH"
+                          label={`${e.evidenceCount} ${e.evidenceCount === 1 ? 'report' : 'reports'}`}
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </main>
     </div>

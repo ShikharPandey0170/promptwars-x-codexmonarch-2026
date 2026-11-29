@@ -130,7 +130,7 @@ export default function MyOffersPage() {
                 filter === tab.key ? 'bg-white/20 text-white' : 'bg-[#F7F6F2] text-[#14171A]'
               }`}
             >
-              {counts[tab.key]}
+              {loading ? '—' : counts[tab.key]}
             </span>
           </button>
         ))}

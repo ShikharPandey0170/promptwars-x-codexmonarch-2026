@@ -105,7 +105,7 @@ export default function HomePage() {
 
             {/* Interactive Verification Certificate Preview */}
             <div className="lg:col-span-6">
-              <div className="rounded-md border-2 border-[#1B365D]/30 bg-white p-6 ring-1 ring-[#E5E2D9] ring-offset-4 ring-offset-[#F7F6F2]">
+              <div className="min-h-[252px] rounded-md border-2 border-[#1B365D]/30 bg-white p-6 ring-1 ring-[#E5E2D9] ring-offset-4 ring-offset-[#F7F6F2]">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E2D9] pb-4">
                   <div>
                     <p className="text-xs font-medium text-[#4A5056]">Verification certificate preview</p>
@@ -119,6 +119,7 @@ export default function HomePage() {
                   <div className="flex rounded border border-[#E5E2D9] bg-[#F7F6F2] p-0.5 text-xs font-medium">
                     <button
                       type="button"
+                      aria-pressed={sampleMode === 'genuine'}
                       onClick={() => setSampleMode('genuine')}
                       className={`rounded px-2.5 py-1 transition ${
                         sampleMode === 'genuine' ? 'bg-white text-[#16423C]' : 'text-[#4A5056]'
@@ -128,6 +129,7 @@ export default function HomePage() {
                     </button>
                     <button
                       type="button"
+                      aria-pressed={sampleMode === 'flagged'}
                       onClick={() => setSampleMode('flagged')}
                       className={`rounded px-2.5 py-1 transition ${
                         sampleMode === 'flagged' ? 'bg-white text-[#9E2A2B]' : 'text-[#4A5056]'
@@ -182,7 +184,7 @@ export default function HomePage() {
         </section>
 
         {/* How It Works */}
-        <section id="workflow" className="border-y border-[#E5E2D9] bg-white py-14">
+        <section id="workflow" className="scroll-mt-20 border-y border-[#E5E2D9] bg-white py-14">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <h2 className="font-serif text-2xl font-semibold tracking-tight text-[#14171A] sm:text-3xl">
               Three-step verification workflow
@@ -199,7 +201,7 @@ export default function HomePage() {
         </section>
 
         {/* Security & Privacy */}
-        <section id="security" className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+        <section id="security" className="scroll-mt-20 mx-auto max-w-6xl px-4 py-14 sm:px-6">
           <div className="max-w-2xl">
             <h2 className="font-serif text-2xl font-semibold tracking-tight text-[#14171A] sm:text-3xl">
               Security and privacy by architecture
@@ -220,7 +222,7 @@ export default function HomePage() {
         </section>
 
         {/* Split-Screen Authentication Section */}
-        <section id="auth" className="border-t border-[#E5E2D9] bg-white py-14">
+        <section id="auth" className="scroll-mt-20 border-t border-[#E5E2D9] bg-white py-14">
           <div className="mx-auto grid max-w-6xl items-start gap-12 px-4 sm:px-6 lg:grid-cols-12">
             <div className="space-y-4 lg:col-span-6">
               <h2 className="font-serif text-3xl font-semibold tracking-tight text-[#14171A]">
@@ -250,8 +252,8 @@ export default function HomePage() {
       </main>
 
       <footer className="border-t border-[#E5E2D9] bg-[#F7F6F2] py-8 text-xs text-[#4A5056]">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 sm:px-6">
-          <div className="flex items-center gap-3">
+        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-4 sm:flex-row sm:items-center sm:px-6">
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
             <span className="font-serif text-sm font-semibold text-[#14171A]">TrustOffer</span>
             <span>Recruitment offer verification and consent-gated compensation ledger</span>
           </div>

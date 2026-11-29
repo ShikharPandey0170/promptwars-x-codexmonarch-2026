@@ -13,7 +13,7 @@ export function RiskBadge({
         : 'border-[#16423C]/30 bg-[#16423C]/10 text-[#16423C]';
 
   return (
-    <span className={`inline-flex items-center rounded border px-2.5 py-0.5 font-mono text-xs font-medium ${styles}`}>
+    <span className={`inline-flex shrink-0 whitespace-nowrap items-center rounded border px-2.5 py-0.5 font-mono text-xs font-medium ${styles}`}>
       {label}
     </span>
   );

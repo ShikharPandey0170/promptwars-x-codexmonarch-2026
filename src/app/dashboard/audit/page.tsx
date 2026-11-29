@@ -19,6 +19,18 @@ type AuditEntry = {
   createdAt: string;
 };
 
+const ACTION_LABELS: Record<string, string> = {
+  OFFER_UPLOADED: 'Offer uploaded',
+  RISK_SCORED: 'Risk scored',
+  DUPLICATE_DETECTED: 'Duplicate detected',
+  CONSENT_GRANTED: 'Consent granted',
+  CONSENT_REVOKED: 'Consent revoked',
+  COMPENSATION_ACCESSED: 'Compensation accessed',
+  FRAUD_REPORT_SUBMITTED: 'Fraud report submitted',
+  FRAUD_REPORT_REVIEWED: 'Fraud report reviewed',
+  BLACKLIST_UPDATED: 'Blacklist updated',
+};
+
 const ACTION_DESCRIPTIONS: Record<string, string> = {
   OFFER_UPLOADED: 'Offer document hashed and saved to verification ledger.',
   RISK_SCORED: 'Automated AI and domain risk score computed.',
@@ -30,6 +42,11 @@ const ACTION_DESCRIPTIONS: Record<string, string> = {
   FRAUD_REPORT_REVIEWED: 'Moderator decision recorded on fraud report.',
   BLACKLIST_UPDATED: 'Verified fraudulent entity added to public blacklist.',
 };
+
+function formatMetadataEntries(metadata?: Record<string, unknown>): [string, string][] {
+  if (!metadata) return [];
+  return Object.entries(metadata).map(([k, v]) => [k, String(v)]);
+}
 
 export default function AuditLogPage() {
   const router = useRouter();
@@ -108,8 +125,8 @@ export default function AuditLogPage() {
                 <span className="absolute -left-[29px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-[#1B365D]" />
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="font-mono text-xs font-semibold text-[#14171A]">
-                      {log.action}
+                    <span className="text-sm font-semibold text-[#14171A]">
+                      {ACTION_LABELS[log.action] ?? log.action}
                     </span>
                     <span className="rounded border border-[#E5E2D9] bg-[#F7F6F2] px-2 py-0.5 font-mono text-[11px] text-[#4A5056]">
                       {log.actorRole ?? 'SYSTEM'}
@@ -124,22 +141,25 @@ export default function AuditLogPage() {
                   {ACTION_DESCRIPTIONS[log.action] ?? 'Recorded verification event.'}
                 </p>
 
-                <div className="mt-2 flex flex-wrap items-center gap-3 font-mono text-xs text-[#4A5056]">
+                <div className="mt-2 flex flex-wrap items-center gap-2 font-mono text-xs text-[#4A5056]">
                   {log.targetId && log.targetType === 'OFFER' ? (
                     <Link
                       href={`/dashboard/offers/${log.targetId}`}
                       className="text-[#1B365D] underline underline-offset-4"
                     >
-                      Offer {log.targetId.slice(0, 12)}...
+                      Offer {log.targetId.slice(0, 14)}
                     </Link>
                   ) : log.targetId ? (
                     <span>Target: {log.targetId}</span>
                   ) : null}
-                  {log.metadata && (
-                    <span className="truncate rounded bg-[#F7F6F2] px-2 py-0.5 text-[11px]">
-                      {JSON.stringify(log.metadata)}
+                  {formatMetadataEntries(log.metadata).map(([k, v]) => (
+                    <span
+                      key={k}
+                      className="break-all rounded border border-[#E5E2D9] bg-[#F7F6F2] px-2 py-0.5 text-[11px]"
+                    >
+                      {k}: {v}
                     </span>
-                  )}
+                  ))}
                 </div>
               </li>
             ))}

@@ -251,7 +251,8 @@ export function AuthPanel() {
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                aria-label="Toggle password visibility"
+                aria-pressed={showPassword}
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-medium text-[#4A5056] hover:text-[#14171A]"
               >
                 {showPassword ? 'Hide' : 'Show'}
