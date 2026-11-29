@@ -49,9 +49,14 @@ export type OfferVerdict = 'Likely Genuine' | 'Suspicious' | 'Likely Fake';
 
 export type BlacklistMatchInput = {
   entityName?: string;
-  domain?: string;
+  companyName?: string;
+  domain?: string | null;
   reason?: string;
 };
+
+export function isFreeWebmailDomain(domain: string): boolean {
+  return FREE_WEBMAIL_DOMAINS.has(domain.toLowerCase().trim());
+}
 
 export function normalizeText(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -180,7 +185,8 @@ function signalBlacklist(
   const emailDomain = hrEmail?.split('@')[1]?.toLowerCase().trim() ?? '';
 
   for (const entry of blacklistEntries) {
-    const entryName = entry.entityName ? normalizeText(entry.entityName) : '';
+    const rawName = entry.companyName ?? entry.entityName;
+    const entryName = rawName ? normalizeText(rawName) : '';
     const entryDomain = entry.domain ? entry.domain.toLowerCase().trim() : '';
 
     const companyHit =
@@ -195,7 +201,7 @@ function signalBlacklist(
       return {
         floor: RISK_WEIGHTS.BLACKLIST_MATCH_FLOOR,
         reasons: [
-          `Verified blacklist match: ${entry.entityName || entryDomain}${entry.reason ? ` (${entry.reason})` : ''}`,
+          `Verified blacklist match: ${rawName || entryDomain}${entry.reason ? ` (${entry.reason})` : ''}`,
         ],
       };
     }

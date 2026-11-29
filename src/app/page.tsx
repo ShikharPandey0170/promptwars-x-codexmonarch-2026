@@ -218,6 +218,13 @@ export default function HomePage() {
           </button>
         </form>
       </div>
+
+      <p className="mt-6 text-center text-xs text-slate-600">
+        Checking a company?{' '}
+        <a href="/blacklist" className="font-semibold text-slate-900 underline underline-offset-4">
+          Search the Public Blacklist
+        </a>
+      </p>
     </main>
   );
 }

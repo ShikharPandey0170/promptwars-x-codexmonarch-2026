@@ -92,3 +92,31 @@ export const CreateConsentBodySchema = z.object({
 });
 
 export type CreateConsentBody = z.infer<typeof CreateConsentBodySchema>;
+
+export const ReasonCategorySchema = z.enum([
+  'SECURITY_DEPOSIT_FEE',
+  'FAKE_DOMAIN_IMPERSONATION',
+  'FORGED_LETTER',
+  'OTHER',
+]);
+
+export const CreateReportBodySchema = z.object({
+  offerId: optionalTrimmedString(80),
+  companyName: z.string().trim().min(2, 'Company name is required').max(120),
+  hrEmail: z
+    .string()
+    .trim()
+    .email('Invalid HR email')
+    .nullable()
+    .optional()
+    .or(z.literal('').transform(() => null))
+    .transform((v) => v ?? null),
+  reasonCategory: ReasonCategorySchema,
+  description: z.string().trim().min(10, 'Description must be at least 10 characters').max(2000),
+  evidenceSummary: z.string().trim().min(5, 'Evidence summary is required').max(2000),
+});
+
+export const ReviewReportBodySchema = z.object({
+  decision: z.enum(['APPROVED', 'REJECTED']),
+  adminNotes: z.string().trim().min(3, 'Admin notes are required').max(1000),
+});

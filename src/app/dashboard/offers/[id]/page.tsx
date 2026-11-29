@@ -244,7 +244,15 @@ export default function OfferDetailPage() {
         >
           ← Back to My Offers
         </Link>
-        <span className="font-mono text-xs text-slate-500">ID: {offer.offerId}</span>
+        <div className="flex items-center gap-3">
+          <Link
+            href={`/dashboard/reports?offerId=${offer.offerId}`}
+            className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-800 hover:bg-red-100"
+          >
+            Report Fraud
+          </Link>
+          <span className="font-mono text-xs text-slate-500">ID: {offer.offerId}</span>
+        </div>
       </div>
 
       <header className="mb-8 border-b border-slate-200 pb-6">

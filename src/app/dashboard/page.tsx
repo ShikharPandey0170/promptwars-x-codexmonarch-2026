@@ -149,6 +149,26 @@ export default function DashboardPage() {
                 </Link>
               </>
             )}
+            {profile.role === 'ADMIN' && (
+              <Link
+                href="/dashboard/admin"
+                className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+              >
+                Moderation Queue
+              </Link>
+            )}
+            <Link
+              href="/dashboard/reports"
+              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+            >
+              Fraud Reports
+            </Link>
+            <Link
+              href="/blacklist"
+              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+            >
+              Public Blacklist
+            </Link>
             <Link
               href="/dashboard/audit"
               className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
