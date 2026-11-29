@@ -7,6 +7,15 @@ export function checkRateLimit(
 ): { allowed: boolean; retryAfterSec: number } {
   const now = Date.now();
   const cutoff = now - windowMs;
+
+  if (windows.size > 500) {
+    for (const [k, timestamps] of windows) {
+      if (timestamps.every((ts) => ts <= cutoff)) {
+        windows.delete(k);
+      }
+    }
+  }
+
   const recent = (windows.get(key) ?? []).filter((ts) => ts > cutoff);
 
   if (recent.length >= maxRequests) {

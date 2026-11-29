@@ -1,58 +1,97 @@
-# TrustOffer — Secure Recruitment Offer Verification Platform
+# TrustOffer — Secure Recruitment Offer Verification & Compensation Ledger
 
-Built for **PromptWars 2026** using **Next.js (App Router, TypeScript)**, **Tailwind CSS**, **Firebase Auth & Firestore**, **Gemini API (`gemini-2.5-flash` server-side)**, and **Zod**.
+## 1. Project Overview
+TrustOffer is a consent-first recruitment offer verification platform built for **PromptWars 2026**. It enables job candidates, HR verifiers, and compliance moderators to detect fake or recycled offer letters, share verified compensation details only with explicit time-bound consent, and maintain a public, evidence-backed fraud blacklist.
 
-## Architecture & Security Model
+## 2. Chosen Vertical & Personas
+- **Vertical:** HRTech / Recruitment Trust & Fraud Prevention.
+- **Personas:**
+  - **Candidate (`CANDIDATE`):** Uploads offer letters for AI extraction and risk scoring, views verification certificates, grants/revokes time-limited compensation access, and submits fraud reports.
+  - **HR Verifier (`HR`):** Uploads company offers, opens shared verification certificates, and views private compensation only when granted active consent by the candidate.
+  - **Platform Moderator (`ADMIN`):** Reviews pending fraud reports with attached evidence, approves/rejects reports (updating the public blacklist and re-scoring matching offers), and inspects the full platform audit ledger.
 
-- **Server-Side Auth & Custom Claims:** Every API route verifies Firebase ID tokens (`verifyIdToken(token, true)`) via `requireAuth()` in `src/lib/auth-server.ts`. Roles (`CANDIDATE`, `HR`, `ADMIN`) are mirrored into Firebase Auth custom claims (`setCustomUserClaims`) and `users/{uid}`; public sign-up (`POST /api/auth/register`) strictly blocks `ADMIN` self-escalation.
-- **Firestore Security Rules (`firestore.rules`):**
-  - `offers/{offerId}/private/compensation` is isolated from public offer metadata and locked down to owner, `ADMIN`, or active consent.
-  - `consentGrants`, `fraudReports`, `blacklist`, `auditLogs`, and `offers` mutations are server-only (`write: if false` on client), ensuring all writes pass Zod validation and append immutable `auditLogs`.
-- **Prompt-Injection Hardening (`src/lib/gemini.ts`):** `GEMINI_API_KEY` is strictly server-only. Uploaded PDF/image bytes are sent inline to `gemini-2.5-flash` with strict JSON schema output and explicit system boundaries treating document text as untrusted data.
-- **Explainable Risk Engine (`src/lib/risk-engine.ts`):** Pure signal functions + `RISK_WEIGHTS` config evaluate AI red flags (fee/deposit requests >= 75), free webmail HR domains (+25), registrable domain mismatches (+20), missing HR contact/fields (+15), and verified `blacklist` matches (>= 85).
-- **Atomic Duplicate Detection (`POST /api/offers`):** Uses Firestore transactions with `offerHashes/{sha256}` and `offerFingerprints/{sha256}` index docs to detect `EXACT_FILE_MATCH` and `FIELD_FINGERPRINT_MATCH` without exposing other submitters' PII or compensation.
+## 3. Problem Being Solved
+Job seekers frequently receive forged offer letters, advance-fee recruitment scams (e.g., refundable laptop/security deposits), and impersonated HR emails from free webmail domains. Meanwhile, legitimate compensation verification during hiring lacks privacy controls—forcing candidates to forward raw offer PDFs over email without revocation or auditability. TrustOffer solves both problems with explainable fraud detection and consent-gated compensation escrow.
 
-## Local Setup
+## 4. Architecture
+```
+Browser (Next.js App Router + Firebase Client SDK)
+   │  Authorization: Bearer <Firebase ID Token (with custom role claim)>
+   ▼
+Next.js API Route Handlers (Server-Side Only)
+   ├── requireAuth() + Zod Schema Validation + Sliding-Window Rate Limiter
+   ├── Gemini 2.5 Flash REST API (structured JSON extraction, prompt-injection boundary)
+   ├── Risk Engine (pure signal functions + blacklist lookup)
+   └── Firebase Admin SDK ──► Cloud Firestore
+                                ├── users/{uid}
+                                ├── offers/{offerId}
+                                │     └── private/compensation (isolated subcollection)
+                                ├── offerHashes/{sha256} & offerFingerprints/{sha256}
+                                ├── consentGrants/{grantId}
+                                ├── fraudReports/{reportId}
+                                ├── blacklist/{entryId} (public read, server-only write)
+                                └── auditLogs/{logId} (append-only, server-only write)
+```
 
-1. Install dependencies:
-   ```bash
-   npm install
-   ```
+## 5. Technology Stack
+- **Frontend & API:** Next.js 15 (App Router, TypeScript), React 19, Tailwind CSS v4
+- **Auth & Database:** Firebase Authentication (custom role claims), Cloud Firestore, Firebase Admin SDK
+- **AI Extraction:** Google Gemini API (`gemini-2.5-flash`) via server-side `fetch`
+- **Validation:** Zod (`src/lib/schemas.ts`)
 
-2. Configure `.env.local` (never prefix `FIREBASE_ADMIN_*`, `GEMINI_API_KEY`, or `SEED_ADMIN_*` with `NEXT_PUBLIC_`):
-   - Client: `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`, `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, `NEXT_PUBLIC_FIREBASE_APP_ID`
-   - Server: `FIREBASE_ADMIN_PROJECT_ID`, `FIREBASE_ADMIN_CLIENT_EMAIL`, `FIREBASE_ADMIN_PRIVATE_KEY`, `GEMINI_API_KEY`
-   - Seed (optional): `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`
+## 6. AI Approach & Risk-Scoring Logic
+- **Structured Extraction (`src/lib/gemini.ts`):** Uploaded PDF/PNG/JPEG/WEBP files (<= 5 MB, magic-byte verified) are sent inline to `gemini-2.5-flash` with `responseMimeType: "application/json"` and a strict OpenAPI schema (`company`, `role`, `candidateName`, `ctc`, `currency`, `joiningDate`, `hrName`, `hrEmail`, `location`, `redFlags[]`).
+- **Prompt-Injection & Fallback:** Document bytes are explicitly framed as untrusted data. Missing fields return `null` (never fabricated). If Gemini returns `429`, `503`, or times out, the API preserves the SHA-256 `fileHash` and opens the manual-entry fallback form.
+- **Explainable Risk Engine (`src/lib/risk-engine.ts`):**
+  - **Fee/deposit red flags:** `+75` (word-boundary matched) -> `HIGH` (`Likely Fake`).
+  - **Free webmail HR domain** (`gmail.com`, `yahoo.com`, etc.): `+25`.
+  - **Registrable domain vs. company mismatch:** `+20` (ccTLD-aware).
+  - **Missing HR contact or unrealistic CTC outlier:** `+15`.
+  - **Verified blacklist match:** Boosts score to `>= 85`.
+  - **Honest Classification:** A low AI risk score (`0–34`) indicates no automated fraud signals were detected—it never claims independent employer countersignature.
 
-3. Deploy Firestore rules:
-   ```bash
-   firebase deploy --only firestore:rules
-   ```
+## 7. Duplicate Detection Methodology
+1. **Exact File Duplicate (`EXACT_FILE_MATCH`):** SHA-256 hash of raw file bytes checked transactionally against `offerHashes/{fileHash}`.
+2. **Semantic Field Duplicate (`FIELD_FINGERPRINT_MATCH`):** Deterministic SHA-256 of normalized `company | role | candidateName | round(ctc) | joiningDate` checked transactionally against `offerFingerprints/{fingerprint}`.
+3. **Privacy Guarantee:** Duplicate alerts expose only the match type and count—never another submitter's PII or compensation.
 
-4. Seed demo data (idempotent — creates 3 users, 3 offers, 1 consent grant, 1 pending fraud report, 1 blacklist entry, and audit logs):
-   ```bash
-   npm run seed:demo
-   ```
-   *(Or bootstrap only the Admin account via `npm run seed:admin`.)*
+## 8. Consent & Privacy Model
+- Compensation (`ctc`, `currency`, `joiningDate`) is stored in `offers/{offerId}/private/compensation` and excluded from public offer metadata.
+- Owners create time-bound grants (`1–720` hours) for a specific lowercase `recipientEmail` (`POST /api/offers/[id]/consent`) and can revoke them anytime (`DELETE /api/offers/[id]/consent/[grantId]`).
+- Every grant, revocation, and consent-based compensation view appends an immutable event (`CONSENT_GRANTED`, `CONSENT_REVOKED`, `COMPENSATION_ACCESSED`) to `auditLogs`.
 
-5. Run locally:
-   ```bash
-   npm run dev
-   ```
+## 9. Security Architecture
+- **Server-Side Auth (`src/lib/auth-server.ts`):** Verifies `Authorization: Bearer <token>` with `verifyIdToken(token, true)` (checking revoked/disabled accounts) and enforces role permissions.
+- **Anti-Escalation:** Public registration (`POST /api/auth/register`) only permits `CANDIDATE` or `HR` via `SelfRegisterRoleSchema` and atomic `userRef.create()`. `ADMIN` is provisioned strictly via server-side scripts.
+- **Firestore Rules (`firestore.rules`):** Client writes are denied on `offers`, `private/compensation`, `consentGrants`, `fraudReports`, `blacklist`, and `auditLogs`; `users/{uid}` blocks `ADMIN` creation and `uid`/`role` mutation.
+- **Input & Upload Limits:** Zod validation on all JSON payloads; streaming `5.25 MB` request cap (`413`), `5 MB` file cap, MIME + magic-byte verification, and per-UID rate limiting (`10 req/min`) on `/api/offers/extract` and `/api/reports`.
 
-## 3-Minute Judge Demo Walkthrough
+## 10. Installation Instructions
+```bash
+git clone https://github.com/ShikharPandey0170/promptwars-x-codexmonarch-2026.git
+cd promptwars-x-codexmonarch-2026
+npm install
+cp .env.example .env.local
+# Fill in your Firebase and Gemini API credentials in .env.local
+firebase deploy --only firestore:rules
+npm run seed:demo
+npm run dev
+```
 
-1. **Public Blacklist (`/blacklist`):** Open `/blacklist` from the landing page to view `CyberTech Staffing Pvt Ltd` (`evidenceCount: 3`).
-2. **Candidate Flow (`candidate.demo@trustoffer.local` / `DemoPass123!`):**
-   - Sign in on `/` (use the **Demo Credentials** card) -> view `/dashboard` KPIs.
-   - Open **My Offers** (`/dashboard/offers`) -> see 3 offers:
-     - `Stripe` (`Likely Genuine`, `0/100`)
-     - `Apex Global Solutions` (`Likely Fake`, `>= 85/100` due to ₹4,500 deposit + Gmail HR)
-     - `Stripe` (`FIELD_FINGERPRINT_MATCH` duplicate alert)
-   - Open the genuine `Stripe` offer -> inspect **Share Compensation with Consent** (already shared with `hr.demo@trustoffer.local`) and copy the verification link.
-   - Open **Upload Offer** (`/dashboard/upload`) -> upload any offer PDF/image to see live `gemini-2.5-flash` extraction + editable confirmation form.
-3. **Consent-Gated HR Flow (`hr.demo@trustoffer.local` / `DemoPass123!`):**
-   - Sign in as HR and open `/dashboard/offers/demo-offer-genuine` -> compensation (`USD 145,000`) is unlocked via active consent, and `COMPENSATION_ACCESSED` is appended to `auditLogs`.
-4. **Admin Moderation & Blacklist Feedback Loop (`admin@promptwars.local` / `AdminPassword123!`):**
-   - Sign in as Admin -> open **Admin Queue** (`/dashboard/admin`) -> **Approve & Blacklist** the pending `Apex Global Solutions` report.
-   - Visit `/blacklist` to confirm `Apex Global Solutions` is now publicly listed, and check `/dashboard/audit` to inspect the full immutable audit trail.
+## 11. Environment Variables (Placeholders Only)
+See [`.env.example`](.env.example):
+- **Client (public):** `NEXT_PUBLIC_FIREBASE_API_KEY`, `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`, `NEXT_PUBLIC_FIREBASE_PROJECT_ID`, `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`, `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`, `NEXT_PUBLIC_FIREBASE_APP_ID`
+- **Server-only (never prefix with `NEXT_PUBLIC_`):** `FIREBASE_ADMIN_PROJECT_ID`, `FIREBASE_ADMIN_CLIENT_EMAIL`, `FIREBASE_ADMIN_PRIVATE_KEY`, `GEMINI_API_KEY`
+- **Seed-only (local/demo):** `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD`
+
+## 12. Demo Instructions
+1. Run `npm run seed:demo` to provision 3 idempotent demo accounts (`candidate.demo@trustoffer.local`, `hr.demo@trustoffer.local`, and your `SEED_ADMIN_EMAIL`), 3 offers, 1 active consent grant, 1 pending fraud report, and 1 blacklist entry.
+2. Open `http://localhost:3000/blacklist` to inspect the public fraud directory (`CyberTech Staffing Pvt Ltd`).
+3. On `/`, click **Candidate** under *Seeded demo credentials* and sign in -> explore `/dashboard` KPIs, `/dashboard/offers`, and `/dashboard/upload` (**Test with sample genuine offer** / **Test with sample scam offer**).
+4. Sign in as **HR verifier** and open the shared genuine `Stripe` offer certificate to unlock the **Sealed compensation vault** and generate a `COMPENSATION_ACCESSED` audit entry.
+5. Sign in as **Moderator** (`ADMIN`), open **Moderation queue** (`/dashboard/admin`), and **Approve and blacklist** the pending `Apex Global Solutions` report -> verify it appears on `/blacklist` and `/dashboard/audit`.
+
+## 13. Known Limitations & Assumptions
+- **In-Memory Rate Limiter:** `src/lib/rate-limit.ts` uses a process-local `Map` with stale-key eviction; multi-instance serverless deployments would need a shared store (e.g., Redis/Upstash) for global rate limiting.
+- **No Binary File Bucket:** To operate on Firebase's free Spark plan without Blaze Storage billing, TrustOffer stores SHA-256 file hashes, metadata, extracted fields, and red flags in Firestore rather than persisting raw PDF binaries.
+- **Employer Countersignature:** TrustOffer provides AI risk analysis, duplicate detection, and consent-gated compensation sharing; it does not integrate directly with external corporate HRIS APIs for automated employer countersignature.
