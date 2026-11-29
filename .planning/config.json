@@ -1,0 +1,12 @@
+{
+  "mode": "yolo",
+  "granularity": "standard",
+  "parallelization": true,
+  "commit_docs": false,
+  "workflow": {
+    "research": false,
+    "plan_check": true,
+    "verifier": true,
+    "mvp_mode": true
+  }
+}

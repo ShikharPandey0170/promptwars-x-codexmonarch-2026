@@ -1,0 +1,79 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function role() {
+      return request.auth.token.role;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && role() == 'ADMIN';
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      // Public sign-up may only create CANDIDATE or HR; ADMIN is provisioned via Admin SDK only.
+      allow create: if isOwner(uid)
+        && request.resource.data.uid == uid
+        && request.resource.data.role in ['CANDIDATE', 'HR'];
+      allow update: if isOwner(uid)
+        && request.resource.data.uid == uid
+        && request.resource.data.role == resource.data.role;
+      allow delete: if false;
+    }
+
+    match /offers/{offerId} {
+      allow read: if isSignedIn()
+        && (resource.data.candidateUid == request.auth.uid
+          || resource.data.uploadedByUid == request.auth.uid
+          || isAdmin());
+      allow create: if isSignedIn()
+        && request.resource.data.uploadedByUid == request.auth.uid;
+      allow update, delete: if false;
+
+      match /private/compensation {
+        allow read: if isSignedIn()
+          && (get(/databases/$(database)/documents/offers/$(offerId)).data.candidateUid == request.auth.uid
+            || isAdmin()
+            || (exists(/databases/$(database)/documents/offers/$(offerId)/consents/$(request.auth.uid))
+              && get(/databases/$(database)/documents/offers/$(offerId)/consents/$(request.auth.uid)).data.revoked == false
+              && get(/databases/$(database)/documents/offers/$(offerId)/consents/$(request.auth.uid)).data.expiresAt > request.time));
+        allow write: if false;
+      }
+
+      match /consents/{viewerUid} {
+        allow read: if isSignedIn()
+          && (get(/databases/$(database)/documents/offers/$(offerId)).data.candidateUid == request.auth.uid
+            || request.auth.uid == viewerUid
+            || isAdmin());
+        allow write: if false;
+      }
+    }
+
+    match /auditLogs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isSignedIn() && request.resource.data.actorUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /fraudReports/{reportId} {
+      allow read: if isSignedIn()
+        && (resource.data.reporterUid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && request.resource.data.reporterUid == request.auth.uid;
+      allow update: if isAdmin();
+      allow delete: if false;
+    }
+
+    match /blacklist/{entryId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+  }
+}
