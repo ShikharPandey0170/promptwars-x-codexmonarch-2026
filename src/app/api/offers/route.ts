@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth-server';
 import { getAdminDb } from '@/lib/firebase-admin';
+import {
+  computeOfferFingerprint,
+  scoreOfferRisk,
+  type BlacklistMatchInput,
+} from '@/lib/risk-engine';
 import { SaveOfferBodySchema } from '@/lib/schemas';
 
 export async function GET(request: Request) {
@@ -39,39 +44,124 @@ export async function POST(request: Request) {
   }
 
   const db = getAdminDb();
-  const offerRef = db.collection('offers').doc();
-  const logRef = db.collection('auditLogs').doc();
-  const now = new Date().toISOString();
   const { ctc, currency, joiningDate, ...publicFields } = parsed.data;
-
-  const offerDoc = {
-    offerId: offerRef.id,
-    ...publicFields,
-    ownerUid: authResult.uid,
-    uploadedByUid: authResult.uid,
-    uploadedByRole: authResult.profile.role,
-    status: 'PENDING_VERIFICATION',
-    createdAt: now,
-  };
-
-  const batch = db.batch();
-  batch.set(offerRef, offerDoc);
-  batch.set(offerRef.collection('private').doc('compensation'), {
+  const fingerprint = computeOfferFingerprint({
+    company: publicFields.company,
+    role: publicFields.role,
+    candidateName: publicFields.candidateName,
     ctc,
-    currency,
     joiningDate,
   });
-  batch.set(logRef, {
-    logId: logRef.id,
-    action: 'OFFER_UPLOADED',
-    actorUid: authResult.uid,
-    actorRole: authResult.profile.role,
-    targetType: 'OFFER',
-    targetId: offerRef.id,
-    createdAt: now,
+
+  const blacklistSnap = await db.collection('blacklist').get();
+  const blacklistEntries = blacklistSnap.docs.map((d) => d.data() as BlacklistMatchInput);
+  const risk = scoreOfferRisk({
+    company: publicFields.company,
+    ctc,
+    currency,
+    location: publicFields.location ?? null,
+    hrName: publicFields.hrName ?? null,
+    hrEmail: publicFields.hrEmail ?? null,
+    redFlags: publicFields.redFlags,
+    blacklistEntries,
   });
 
-  await batch.commit();
+  const offerRef = db.collection('offers').doc();
+  const hashRef = publicFields.fileHash
+    ? db.collection('offerHashes').doc(publicFields.fileHash)
+    : null;
+  const fpRef = db.collection('offerFingerprints').doc(fingerprint);
+
+  const offerDoc = await db.runTransaction(async (tx) => {
+    const [hashSnap, fpSnap] = await Promise.all([
+      hashRef ? tx.get(hashRef) : Promise.resolve(null),
+      tx.get(fpRef),
+    ]);
+
+    const exactMatchIds = Array.isArray(hashSnap?.data()?.offerIds)
+      ? (hashSnap!.data()!.offerIds as string[])
+      : [];
+    const fingerprintMatchIds = Array.isArray(fpSnap.data()?.offerIds)
+      ? (fpSnap.data()!.offerIds as string[])
+      : [];
+
+    const duplicateOfferIds = Array.from(new Set([...exactMatchIds, ...fingerprintMatchIds]));
+    const duplicateStatus =
+      exactMatchIds.length > 0
+        ? 'EXACT_FILE_MATCH'
+        : fingerprintMatchIds.length > 0
+          ? 'FIELD_FINGERPRINT_MATCH'
+          : 'UNIQUE';
+
+    const now = new Date().toISOString();
+    const docData = {
+      offerId: offerRef.id,
+      ...publicFields,
+      fingerprint,
+      riskScore: risk.riskScore,
+      riskLevel: risk.riskLevel,
+      verdict: risk.verdict,
+      riskReasons: risk.riskReasons,
+      duplicateStatus,
+      duplicateOfferIds,
+      ownerUid: authResult.uid,
+      uploadedByUid: authResult.uid,
+      uploadedByRole: authResult.profile.role,
+      status: risk.riskLevel === 'LOW' && duplicateStatus === 'UNIQUE' ? 'VERIFIED' : 'FLAGGED',
+      createdAt: now,
+    };
+
+    tx.set(offerRef, docData);
+    tx.set(offerRef.collection('private').doc('compensation'), {
+      ctc,
+      currency,
+      joiningDate,
+    });
+
+    if (hashRef) {
+      tx.set(hashRef, { offerIds: [...exactMatchIds, offerRef.id] }, { merge: true });
+    }
+    tx.set(fpRef, { offerIds: [...fingerprintMatchIds, offerRef.id] }, { merge: true });
+
+    const uploadLogRef = db.collection('auditLogs').doc();
+    tx.set(uploadLogRef, {
+      logId: uploadLogRef.id,
+      action: 'OFFER_UPLOADED',
+      actorUid: authResult.uid,
+      actorRole: authResult.profile.role,
+      targetType: 'OFFER',
+      targetId: offerRef.id,
+      createdAt: now,
+    });
+
+    const riskLogRef = db.collection('auditLogs').doc();
+    tx.set(riskLogRef, {
+      logId: riskLogRef.id,
+      action: 'RISK_SCORED',
+      actorUid: authResult.uid,
+      actorRole: authResult.profile.role,
+      targetType: 'OFFER',
+      targetId: offerRef.id,
+      metadata: { riskScore: risk.riskScore, riskLevel: risk.riskLevel },
+      createdAt: now,
+    });
+
+    if (duplicateStatus !== 'UNIQUE') {
+      const dupLogRef = db.collection('auditLogs').doc();
+      tx.set(dupLogRef, {
+        logId: dupLogRef.id,
+        action: 'DUPLICATE_DETECTED',
+        actorUid: authResult.uid,
+        actorRole: authResult.profile.role,
+        targetType: 'OFFER',
+        targetId: offerRef.id,
+        metadata: { duplicateStatus, matchCount: duplicateOfferIds.length },
+        createdAt: now,
+      });
+    }
+
+    return docData;
+  });
 
   return NextResponse.json({ offer: offerDoc }, { status: 201 });
 }

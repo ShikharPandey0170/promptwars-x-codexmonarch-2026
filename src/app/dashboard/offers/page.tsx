@@ -13,10 +13,19 @@ type OfferItem = {
   candidateName: string;
   location: string | null;
   status: string;
+  riskScore?: number;
+  riskLevel?: 'LOW' | 'MEDIUM' | 'HIGH';
+  verdict?: string;
+  duplicateStatus?: 'UNIQUE' | 'EXACT_FILE_MATCH' | 'FIELD_FINGERPRINT_MATCH';
   fileHash: string | null;
-  redFlags?: string[];
   createdAt: string;
 };
+
+function verdictBadgeClasses(level?: string): string {
+  if (level === 'HIGH') return 'bg-red-50 text-red-800 ring-1 ring-red-200';
+  if (level === 'MEDIUM') return 'bg-amber-50 text-amber-800 ring-1 ring-amber-200';
+  return 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200';
+}
 
 export default function MyOffersPage() {
   const router = useRouter();
@@ -61,78 +70,90 @@ export default function MyOffersPage() {
   }, [router]);
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-8">
-      <div className="mb-6 flex items-center justify-between">
+    <main className="mx-auto max-w-5xl px-4 py-10">
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">My Offers</h1>
-          <p className="text-sm text-slate-600">
-            Compensation details are stored privately and hidden by default.
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">My Offers</h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Risk-scored offer records. Compensation remains private unless you grant consent.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-3">
           <Link
             href="/dashboard"
-            className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
+            className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-900"
           >
             Dashboard
           </Link>
           <Link
             href="/dashboard/upload"
-            className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-semibold text-white hover:bg-slate-800"
+            className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:ring-offset-2"
           >
-            + Upload Offer
+            Upload Offer
           </Link>
         </div>
       </div>
 
       {error && (
-        <div className="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
           {error}
         </div>
       )}
 
       {loading ? (
-        <p className="text-sm text-slate-500">Loading offers...</p>
+        <div className="py-12 text-center text-sm text-slate-600">Loading your offers...</div>
       ) : offers.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
-          <p className="text-sm text-slate-600">No offers uploaded yet.</p>
+        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-10 text-center">
+          <p className="text-sm font-medium text-slate-700">No offers uploaded yet.</p>
+          <p className="mt-1 text-sm text-slate-500">
+            Upload an offer letter PDF or image to run AI extraction, risk scoring, and duplicate checks.
+          </p>
           <Link
             href="/dashboard/upload"
-            className="mt-3 inline-block rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white"
+            className="mt-4 inline-block rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
           >
             Upload Your First Offer
           </Link>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
           {offers.map((offer) => (
-            <div key={offer.offerId} className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <h2 className="text-lg font-semibold text-slate-900">
-                    {offer.role} — {offer.company}
+            <Link
+              key={offer.offerId}
+              href={`/dashboard/offers/${offer.offerId}`}
+              className="flex flex-col gap-3 px-5 py-4 transition hover:bg-slate-50 focus:bg-slate-50 focus:outline-none sm:flex-row sm:items-center sm:justify-between"
+            >
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h2 className="truncate text-base font-semibold text-slate-900">
+                    {offer.role}
                   </h2>
-                  <p className="text-sm text-slate-600">
-                    Candidate: {offer.candidateName}
-                    {offer.location ? ` · ${offer.location}` : ''}
-                  </p>
+                  <span className="text-sm text-slate-500">at {offer.company}</span>
                 </div>
-                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700">
-                  {offer.status}
+                <p className="mt-1 text-xs text-slate-600">
+                  Candidate: {offer.candidateName}
+                  {offer.location ? ` · ${offer.location}` : ''} ·{' '}
+                  {new Date(offer.createdAt).toLocaleDateString()}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5 sm:shrink-0">
+                {offer.duplicateStatus && offer.duplicateStatus !== 'UNIQUE' && (
+                  <span className="rounded-full bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-800 ring-1 ring-rose-200">
+                    {offer.duplicateStatus === 'EXACT_FILE_MATCH'
+                      ? 'Exact Duplicate'
+                      : 'Near Duplicate'}
+                  </span>
+                )}
+                <span
+                  className={`rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums ${verdictBadgeClasses(offer.riskLevel)}`}
+                >
+                  {offer.verdict ?? offer.status}
+                  {typeof offer.riskScore === 'number' ? ` (${offer.riskScore}/100)` : ''}
                 </span>
+                <span className="text-xs font-medium text-slate-500">View →</span>
               </div>
-
-              {offer.redFlags && offer.redFlags.length > 0 && (
-                <div className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                  <strong>Red Flags ({offer.redFlags.length}):</strong> {offer.redFlags.join(' · ')}
-                </div>
-              )}
-
-              <div className="mt-3 flex flex-wrap gap-4 text-xs text-slate-500">
-                <span>Uploaded: {new Date(offer.createdAt).toLocaleString()}</span>
-                {offer.fileHash && <span className="font-mono">SHA-256: {offer.fileHash.slice(0, 12)}...</span>}
-              </div>
-            </div>
+            </Link>
           ))}
         </div>
       )}
