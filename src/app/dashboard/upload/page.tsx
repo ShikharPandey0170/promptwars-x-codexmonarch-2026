@@ -208,9 +208,11 @@ export default function UploadOfferPage() {
     }
   }
 
+  const currentStep = showForm ? 3 : extracting || file ? 2 : 1;
+
   return (
     <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-[#E5E2D9] pb-5">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-[#E5E2D9] pb-5">
         <div>
           <h1 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-[#14171A]">
             Upload offer letter
@@ -226,6 +228,37 @@ export default function UploadOfferPage() {
           View offer ledger
         </Link>
       </div>
+
+      {/* 3-Step Intake Progress */}
+      <ol className="mb-6 grid gap-2 rounded-md border border-[#E5E2D9] bg-white p-3 sm:grid-cols-3">
+        {[
+          { step: 1, label: '1. Upload document' },
+          { step: 2, label: '2. AI extraction & red-flag scan' },
+          { step: 3, label: '3. Seal & verify' },
+        ].map((item) => {
+          const done = currentStep > item.step;
+          const active = currentStep === item.step;
+          return (
+            <li
+              key={item.step}
+              className={`flex items-center gap-2 rounded px-3 py-2 text-xs font-medium ${
+                active
+                  ? 'bg-[#1B365D] text-white'
+                  : done
+                    ? 'bg-[#16423C]/10 text-[#16423C]'
+                    : 'bg-[#F7F6F2] text-[#4A5056]'
+              }`}
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  active ? 'bg-white' : done ? 'bg-[#16423C]' : 'bg-[#D4CFC4]'
+                }`}
+              />
+              <span>{item.label}</span>
+            </li>
+          );
+        })}
+      </ol>
 
       {error && (
         <div role="alert" className="mb-6 rounded border border-[#9E2A2B]/30 bg-[#9E2A2B]/10 px-4 py-3 text-sm text-[#9E2A2B]">

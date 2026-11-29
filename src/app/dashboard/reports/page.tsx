@@ -259,18 +259,29 @@ function ReportsContent() {
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-serif text-xl font-semibold text-[#14171A]">Submitted reports</h2>
           <div className="flex rounded border border-[#E5E2D9] bg-white p-0.5 text-xs font-medium">
-            {(['ALL', 'PENDING', 'APPROVED', 'REJECTED'] as const).map((tab) => (
-              <button
-                key={tab}
-                type="button"
-                onClick={() => setFilter(tab)}
-                className={`rounded px-2.5 py-1 transition ${
-                  filter === tab ? 'bg-[#1B365D] text-white' : 'text-[#4A5056] hover:text-[#14171A]'
-                }`}
-              >
-                {tab}
-              </button>
-            ))}
+            {(['ALL', 'PENDING', 'APPROVED', 'REJECTED'] as const).map((tab) => {
+              const count =
+                tab === 'ALL' ? reports.length : reports.filter((r) => r.status === tab).length;
+              return (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setFilter(tab)}
+                  className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 transition ${
+                    filter === tab ? 'bg-[#1B365D] text-white' : 'text-[#4A5056] hover:text-[#14171A]'
+                  }`}
+                >
+                  <span>{tab}</span>
+                  <span
+                    className={`rounded px-1.5 py-0.2 font-mono text-[10px] tabular-nums ${
+                      filter === tab ? 'bg-white/20 text-white' : 'bg-[#F7F6F2] text-[#14171A]'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
 

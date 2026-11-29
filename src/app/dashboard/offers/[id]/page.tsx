@@ -52,6 +52,12 @@ function sealClasses(level?: string): string {
   return 'border-[#16423C] text-[#16423C] bg-[#16423C]/5';
 }
 
+function segmentColor(level?: string): string {
+  if (level === 'HIGH') return 'bg-[#9E2A2B]';
+  if (level === 'MEDIUM') return 'bg-[#B45309]';
+  return 'bg-[#16423C]';
+}
+
 function grantStatus(grant: ConsentGrant): 'Revoked' | 'Expired' | 'Active' {
   if (grant.revokedAt) return 'Revoked';
   if (new Date(grant.expiresAt).getTime() <= Date.now()) return 'Expired';
@@ -235,6 +241,7 @@ export default function OfferDetailPage() {
 
   const score = offer.riskScore ?? 0;
   const dupCount = offer.duplicateOfferIds?.length ?? 0;
+  const activeSegments = Math.round(score / 10);
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
@@ -253,8 +260,8 @@ export default function OfferDetailPage() {
         </div>
       </div>
 
-      {/* Centerpiece: Archival Verification Certificate */}
-      <article className="rounded-md border border-[#CFCAC0] bg-white p-6 shadow-xs sm:p-8">
+      {/* Archival Verification Certificate with geometric double-rule security frame */}
+      <article className="rounded-md border-2 border-[#1B365D]/30 bg-white p-6 ring-1 ring-[#E5E2D9] ring-offset-4 ring-offset-[#F7F6F2] sm:p-8">
         <header className="flex flex-wrap items-start justify-between gap-6 border-b-2 border-[#14171A] pb-6">
           <div>
             <p className="text-xs font-medium text-[#4A5056]">Verification certificate</p>
@@ -267,30 +274,48 @@ export default function OfferDetailPage() {
             </p>
           </div>
 
-          <div
-            className={`flex flex-col items-center justify-center rounded border-2 px-4 py-2.5 text-center ${sealClasses(offer.riskLevel)}`}
-          >
-            <span className="font-mono text-xs font-semibold uppercase tracking-wide">
-              {offer.verdict ?? offer.status}
-            </span>
-            <span className="mt-0.5 font-mono text-xl font-bold tabular-nums">{score}/100</span>
+          <div className="flex flex-col items-end gap-2">
+            <div
+              className={`flex flex-col items-center justify-center rounded border-2 px-4 py-2 text-center ${sealClasses(offer.riskLevel)}`}
+            >
+              <span className="font-mono text-xs font-semibold uppercase tracking-wide">
+                {offer.verdict ?? offer.status}
+              </span>
+              <span className="mt-0.5 font-mono text-xl font-bold tabular-nums">{score}/100</span>
+            </div>
+            {/* Multi-segment 0-100 visual risk meter */}
+            <div className="flex gap-1" aria-label={`Risk meter ${score} out of 100`}>
+              {Array.from({ length: 10 }).map((_, idx) => (
+                <span
+                  key={idx}
+                  className={`h-1.5 w-3 rounded-xs ${
+                    idx < activeSegments ? segmentColor(offer.riskLevel) : 'bg-[#E5E2D9]'
+                  }`}
+                />
+              ))}
+            </div>
           </div>
         </header>
 
         {offer.duplicateStatus && offer.duplicateStatus !== 'UNIQUE' && (
           <div
             role="alert"
-            className="mt-6 rounded border border-[#9E2A2B]/40 bg-[#9E2A2B]/5 px-4 py-3 text-sm text-[#9E2A2B]"
+            className="mt-6 flex items-start gap-3 rounded border border-[#9E2A2B]/40 bg-[#9E2A2B]/5 px-4 py-3 text-sm text-[#9E2A2B]"
           >
-            <p className="font-semibold">
-              {offer.duplicateStatus === 'EXACT_FILE_MATCH'
-                ? 'Exact SHA-256 file duplicate detected'
-                : 'Normalized field fingerprint duplicate detected'}
-            </p>
-            <p className="mt-0.5 text-xs">
-              Matches {dupCount > 0 ? dupCount : 'existing'} submission{dupCount === 1 ? '' : 's'} in
-              the registry. Other submitters&apos; private records remain sealed.
-            </p>
+            <svg className="mt-0.5 h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v4m0 4h.01M10.29 3.86l-7.4 12.82A2 2 0 004.62 19.5h14.76a2 2 0 001.73-2.82L13.71 3.86a2 2 0 00-3.42 0z" />
+            </svg>
+            <div>
+              <p className="font-semibold">
+                {offer.duplicateStatus === 'EXACT_FILE_MATCH'
+                  ? 'Exact SHA-256 file duplicate detected'
+                  : 'Normalized field fingerprint duplicate detected'}
+              </p>
+              <p className="mt-0.5 text-xs">
+                Matches {dupCount > 0 ? dupCount : 'existing'} submission{dupCount === 1 ? '' : 's'} in
+                the registry. Other submitters&apos; private records remain sealed.
+              </p>
+            </div>
           </div>
         )}
 
@@ -299,8 +324,18 @@ export default function OfferDetailPage() {
             <h2 className="font-serif text-lg font-semibold text-[#14171A]">Risk signals</h2>
             <ul className="mt-3 divide-y divide-[#E5E2D9] border-t border-[#E5E2D9] text-sm">
               {(offer.riskReasons ?? ['No risk signals recorded.']).map((reason, idx) => (
-                <li key={`${idx}-${reason.slice(0, 16)}`} className="py-2.5 text-[#14171A]">
-                  {reason}
+                <li key={`${idx}-${reason.slice(0, 16)}`} className="flex items-start gap-2.5 py-2.5 text-[#14171A]">
+                  {offer.riskLevel === 'LOW' ? (
+                    <svg className="mt-0.5 h-4 w-4 shrink-0 text-[#16423C]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                    </svg>
+                  ) : (
+                    <svg className="mt-0.5 h-4 w-4 shrink-0 text-[#9E2A2B]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                      <circle cx="12" cy="12" r="9" />
+                      <path strokeLinecap="round" d="M12 8v4m0 4h.01" />
+                    </svg>
+                  )}
+                  <span>{reason}</span>
                 </li>
               ))}
             </ul>
@@ -344,9 +379,15 @@ export default function OfferDetailPage() {
         {/* Sealed Compensation Vault */}
         <section className="mt-6 rounded border border-[#E5E2D9] bg-[#F7F6F2] p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-serif text-lg font-semibold text-[#14171A]">
-              Sealed compensation vault
-            </h2>
+            <div className="flex items-center gap-2">
+              <svg className="h-4 w-4 text-[#1B365D]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75">
+                <rect x="3" y="11" width="18" height="11" rx="2" />
+                <path strokeLinecap="round" d="M7 11V7a5 5 0 0110 0v4" />
+              </svg>
+              <h2 className="font-serif text-lg font-semibold text-[#14171A]">
+                Sealed compensation vault
+              </h2>
+            </div>
             <span
               className={`rounded border px-2.5 py-0.5 font-mono text-xs font-semibold ${
                 compensation
@@ -463,12 +504,17 @@ export default function OfferDetailPage() {
                         <td className="py-3 pr-4 font-mono text-xs text-[#14171A]">{g.recipientEmail}</td>
                         <td className="py-3 pr-4">
                           <span
-                            className={`rounded border px-2 py-0.5 text-xs font-medium ${
+                            className={`inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-xs font-medium ${
                               st === 'Active'
                                 ? 'border-[#16423C]/30 bg-[#16423C]/10 text-[#16423C]'
                                 : 'border-[#E5E2D9] bg-[#F7F6F2] text-[#4A5056]'
                             }`}
                           >
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                st === 'Active' ? 'bg-[#16423C]' : 'bg-[#4A5056]'
+                              }`}
+                            />
                             {st}
                           </span>
                         </td>

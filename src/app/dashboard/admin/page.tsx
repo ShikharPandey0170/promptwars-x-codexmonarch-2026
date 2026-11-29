@@ -118,13 +118,23 @@ export default function AdminModerationPage() {
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-      <div className="mb-8 border-b border-[#E5E2D9] pb-5">
-        <h1 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-[#14171A]">
-          Moderation queue
-        </h1>
-        <p className="mt-1 text-sm text-[#4A5056]">
-          Review pending fraud reports. Approving a report blacklists the entity and re-scores matching offers.
-        </p>
+      <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-[#E5E2D9] pb-5">
+        <div>
+          <h1 className="font-serif text-3xl font-semibold tracking-[-0.02em] text-[#14171A]">
+            Moderation queue
+          </h1>
+          <p className="mt-1 text-sm text-[#4A5056]">
+            Review pending fraud reports. Approving a report blacklists the entity and re-scores matching offers.
+          </p>
+        </div>
+        <div className="flex items-center gap-2 font-mono text-xs tabular-nums">
+          <span className="rounded border border-[#B45309]/30 bg-[#B45309]/10 px-2.5 py-1 font-medium text-[#B45309]">
+            Pending: {reports.length}
+          </span>
+          <span className="rounded border border-[#E5E2D9] bg-white px-2.5 py-1 text-[#4A5056]">
+            Audit events: {logs.length}
+          </span>
+        </div>
       </div>
 
       {error && (

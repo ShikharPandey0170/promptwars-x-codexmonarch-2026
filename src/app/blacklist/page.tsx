@@ -90,6 +90,31 @@ export default function PublicBlacklistPage() {
           </span>
         </div>
 
+        <div className="mb-6 rounded-md border border-[#9E2A2B]/30 bg-[#14171A] px-5 py-4 text-white">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="font-serif text-base font-semibold">
+                Active threat intelligence registry
+              </p>
+              <p className="mt-0.5 text-xs text-slate-300">
+                Every verified entity here automatically triggers a minimum 85/100 High Risk score on matching offer letters.
+              </p>
+            </div>
+            <div className="flex gap-4 font-mono text-xs tabular-nums">
+              <div className="rounded border border-white/15 bg-white/10 px-3 py-1.5">
+                <span className="text-slate-300">Entities: </span>
+                <span className="font-semibold">{loading ? '—' : entries.length}</span>
+              </div>
+              <div className="rounded border border-white/15 bg-white/10 px-3 py-1.5">
+                <span className="text-slate-300">Verified reports: </span>
+                <span className="font-semibold">
+                  {loading ? '—' : entries.reduce((sum, e) => sum + e.evidenceCount, 0)}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div className="mb-6">
           <label htmlFor="blacklistSearch" className="sr-only">
             Search blacklisted companies or domains
