@@ -1,7 +1,11 @@
 import { NextResponse } from 'next/server';
+import { parseJsonBody, sortByIsoDesc } from '@/lib/api-utils';
 import { requireAuth } from '@/lib/auth-server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { CreateConsentBodySchema } from '@/lib/schemas';
+
+const MAX_CONSENT_GRANTS = 100;
+const MS_PER_HOUR = 3_600_000;
 
 export async function GET(
   request: Request,
@@ -22,10 +26,12 @@ export async function GET(
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 
-  const snap = await db.collection('consentGrants').where('offerId', '==', id).get();
-  const grants = snap.docs
-    .map((d) => d.data())
-    .sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')));
+  const snap = await db
+    .collection('consentGrants')
+    .where('offerId', '==', id)
+    .limit(MAX_CONSENT_GRANTS)
+    .get();
+  const grants = sortByIsoDesc(snap.docs.map((d) => d.data()));
 
   return NextResponse.json({ grants });
 }
@@ -48,23 +54,11 @@ export async function POST(
     return NextResponse.json({ error: 'Forbidden: only the offer owner can grant consent' }, { status: 403 });
   }
 
-  let rawBody: unknown;
-  try {
-    rawBody = await request.json();
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
-  }
-
-  const parsed = CreateConsentBodySchema.safeParse(rawBody);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: 'Validation failed', issues: parsed.error.flatten() },
-      { status: 400 },
-    );
-  }
+  const body = await parseJsonBody(request, CreateConsentBodySchema);
+  if (!body.ok) return body.response;
 
   const now = new Date();
-  const expiresAt = new Date(now.getTime() + parsed.data.expiresInHours * 3_600_000).toISOString();
+  const expiresAt = new Date(now.getTime() + body.data.expiresInHours * MS_PER_HOUR).toISOString();
   const createdAt = now.toISOString();
 
   const grantRef = db.collection('consentGrants').doc();
@@ -74,7 +68,7 @@ export async function POST(
     grantId: grantRef.id,
     offerId: id,
     ownerUid: authResult.uid,
-    recipientEmail: parsed.data.recipientEmail,
+    recipientEmail: body.data.recipientEmail,
     recipientUid: null,
     scope: 'COMPENSATION',
     expiresAt,
@@ -93,7 +87,7 @@ export async function POST(
     targetId: id,
     metadata: {
       grantId: grantRef.id,
-      recipientEmail: parsed.data.recipientEmail,
+      recipientEmail: body.data.recipientEmail,
       expiresAt,
     },
     createdAt,

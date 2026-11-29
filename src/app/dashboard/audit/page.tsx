@@ -56,36 +56,43 @@ export default function AuditLogPage() {
 
   useEffect(() => {
     let generation = 0;
+    let controller: AbortController | null = null;
     const unsub = onAuthStateChanged(getClientAuth(), async (user) => {
+      controller?.abort();
       const currentGen = ++generation;
       if (!user) {
         router.replace('/');
         return;
       }
 
+      controller = new AbortController();
+      const { signal } = controller;
       setLogs([]);
       setError(null);
       setLoading(true);
 
       try {
         const token = await user.getIdToken();
+        if (signal.aborted) return;
         const res = await fetch('/api/audit-logs', {
           headers: { Authorization: `Bearer ${token}` },
+          signal,
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(data.error || 'Failed to load audit logs');
-        if (currentGen === generation) setLogs(data.logs ?? []);
+        if (currentGen === generation && !signal.aborted) setLogs(data.logs ?? []);
       } catch (err) {
-        if (currentGen === generation) {
+        if (currentGen === generation && !signal.aborted) {
           setError(err instanceof Error ? err.message : 'Unable to load audit logs');
         }
       } finally {
-        if (currentGen === generation) setLoading(false);
+        if (currentGen === generation && !signal.aborted) setLoading(false);
       }
     });
 
     return () => {
       generation++;
+      controller?.abort();
       unsub();
     };
   }, [router]);

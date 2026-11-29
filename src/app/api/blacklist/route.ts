@@ -5,7 +5,10 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const query = (searchParams.get('q') ?? '').trim().toLowerCase();
 
-  const snap = await getAdminDb().collection('blacklist').get();
+  const snap = await getAdminDb()
+    .collection('blacklist')
+    .select('entryId', 'companyName', 'domain', 'reason', 'evidenceCount', 'updatedAt', 'createdAt')
+    .get();
   let entries = snap.docs.map((d) => {
     const data = d.data();
     // Strip reporter/admin UIDs from public directory responses.

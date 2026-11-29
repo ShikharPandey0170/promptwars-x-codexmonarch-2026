@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { parseJsonBody, sortByIsoDesc } from '@/lib/api-utils';
 import { requireAuth } from '@/lib/auth-server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import { checkRateLimit } from '@/lib/rate-limit';
@@ -12,17 +13,27 @@ export async function GET(request: Request) {
   const db = getAdminDb();
   const { searchParams } = new URL(request.url);
   const statusFilter = searchParams.get('status');
+  const hasValidStatus =
+    statusFilter !== null && ['PENDING', 'APPROVED', 'REJECTED'].includes(statusFilter);
 
-  const snap =
-    authResult.profile.role === 'ADMIN'
-      ? await db.collection('fraudReports').get()
-      : await db.collection('fraudReports').where('reporterUid', '==', authResult.uid).get();
-
-  let reports = snap.docs.map((d) => d.data());
-  if (statusFilter && ['PENDING', 'APPROVED', 'REJECTED'].includes(statusFilter)) {
-    reports = reports.filter((r) => r.status === statusFilter);
+  let reports: FirebaseFirestore.DocumentData[];
+  if (authResult.profile.role === 'ADMIN') {
+    const snap = hasValidStatus
+      ? await db.collection('fraudReports').where('status', '==', statusFilter).get()
+      : await db.collection('fraudReports').get();
+    reports = snap.docs.map((d) => d.data());
+  } else {
+    const snap = await db
+      .collection('fraudReports')
+      .where('reporterUid', '==', authResult.uid)
+      .get();
+    reports = snap.docs.map((d) => d.data());
+    if (hasValidStatus) {
+      reports = reports.filter((r) => r.status === statusFilter);
+    }
   }
-  reports.sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')));
+
+  sortByIsoDesc(reports);
 
   return NextResponse.json({ reports });
 }
@@ -39,23 +50,11 @@ export async function POST(request: Request) {
     );
   }
 
-  let rawBody: unknown;
-  try {
-    rawBody = await request.json();
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
-  }
-
-  const parsed = CreateReportBodySchema.safeParse(rawBody);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: 'Validation failed', issues: parsed.error.flatten() },
-      { status: 400 },
-    );
-  }
+  const body = await parseJsonBody(request, CreateReportBodySchema);
+  if (!body.ok) return body.response;
 
   const db = getAdminDb();
-  const data = parsed.data;
+  const data = body.data;
   let evidenceOfferSnapshot: {
     offerId: string;
     fileHash: string | null;

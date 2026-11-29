@@ -3,32 +3,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { EmptyState } from '@/components/EmptyState';
-import { LoadingSkeleton } from '@/components/LoadingSkeleton';
+import { AdminReportCard, type AdminReport } from '@/components/AdminReportCard';
 import { PageHeader } from '@/components/PageHeader';
 import { RiskBadge } from '@/components/RiskBadge';
 import { ToastNotification } from '@/components/ToastNotification';
 import { getClientAuth } from '@/lib/firebase-client';
-
-type AdminReport = {
-  reportId: string;
-  companyName: string;
-  hrEmail: string | null;
-  hrDomain: string | null;
-  reasonCategory: string;
-  description: string;
-  evidenceSummary: string;
-  evidenceOfferSnapshot?: {
-    offerId: string;
-    fileHash: string | null;
-    riskScore: number | null;
-    verdict: string | null;
-  } | null;
-  status: 'PENDING' | 'APPROVED' | 'REJECTED';
-  adminNotes?: string | null;
-  reviewedAt?: string | null;
-  createdAt: string;
-};
 
 type AuditEntry = {
   logId: string;
@@ -36,6 +15,8 @@ type AuditEntry = {
   actorRole?: string;
   createdAt: string;
 };
+
+const MAX_RECENT_AUDIT_ITEMS = 15;
 
 export default function AdminModerationPage() {
   const router = useRouter();
@@ -49,12 +30,14 @@ export default function AdminModerationPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const loadQueue = useCallback(async (u: User) => {
+  const loadQueue = useCallback(async (u: User, signal?: AbortSignal) => {
     const token = await u.getIdToken();
+    if (signal?.aborted) return;
+    const headers = { Authorization: `Bearer ${token}` };
     const [meRes, repRes, logRes] = await Promise.all([
-      fetch('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } }),
-      fetch('/api/reports', { headers: { Authorization: `Bearer ${token}` } }),
-      fetch('/api/audit-logs', { headers: { Authorization: `Bearer ${token}` } }),
+      fetch('/api/auth/me', { headers, signal }),
+      fetch('/api/reports', { headers, signal }),
+      fetch('/api/audit-logs', { headers, signal }),
     ]);
 
     const meData = await meRes.json().catch(() => ({}));
@@ -62,30 +45,42 @@ export default function AdminModerationPage() {
       throw new Error('Forbidden: ADMIN access required');
     }
 
-    const repData = await repRes.json().catch(() => ({}));
-    const logData = await logRes.json().catch(() => ({}));
+    const [repData, logData] = await Promise.all([
+      repRes.json().catch(() => ({})),
+      logRes.json().catch(() => ({})),
+    ]);
+    if (signal?.aborted) return;
     setReports(repData.reports ?? []);
-    setLogs((logData.logs ?? []).slice(0, 15));
+    setLogs((logData.logs ?? []).slice(0, MAX_RECENT_AUDIT_ITEMS));
   }, []);
 
   useEffect(() => {
+    let controller: AbortController | null = null;
     const unsub = onAuthStateChanged(getClientAuth(), async (u) => {
+      controller?.abort();
       if (!u) {
         router.replace('/');
         return;
       }
+      controller = new AbortController();
+      const { signal } = controller;
       setUser(u);
       setError(null);
       setLoading(true);
       try {
-        await loadQueue(u);
+        await loadQueue(u, signal);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Unable to load moderation queue');
+        if (!signal.aborted) {
+          setError(err instanceof Error ? err.message : 'Unable to load moderation queue');
+        }
       } finally {
-        setLoading(false);
+        if (!signal.aborted) setLoading(false);
       }
     });
-    return () => unsub();
+    return () => {
+      controller?.abort();
+      unsub();
+    };
   }, [router, loadQueue]);
 
   async function handleReview(reportId: string, decision: 'APPROVED' | 'REJECTED') {
@@ -207,74 +202,16 @@ export default function AdminModerationPage() {
                 );
               }
               return visibleReports.map((r) => (
-                <div key={r.reportId} className="rounded-md border border-[#E5E2D9] bg-white p-6">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <h3 className="font-serif text-lg font-semibold text-[#14171A]">{r.companyName}</h3>
-                      <p className="font-mono text-xs text-[#4A5056]">
-                        {r.reasonCategory}
-                        {r.hrEmail ? ` (${r.hrEmail})` : ''} {new Date(r.createdAt).toLocaleString()}
-                      </p>
-                    </div>
-                    <RiskBadge
-                      level={r.status === 'APPROVED' ? 'HIGH' : r.status === 'PENDING' ? 'MEDIUM' : 'LOW'}
-                      label={r.status}
-                    />
-                  </div>
-
-                  <p className="mt-3 text-sm text-[#14171A]">{r.description}</p>
-                  <div className="mt-3 rounded border border-[#E5E2D9] bg-[#F7F6F2] p-3 text-xs text-[#14171A]">
-                    <p>Evidence: {r.evidenceSummary}</p>
-                    {r.evidenceOfferSnapshot && (
-                      <p className="mt-1 font-mono text-[11px] text-[#4A5056]">
-                        Offer {r.evidenceOfferSnapshot.offerId}, hash{' '}
-                        {r.evidenceOfferSnapshot.fileHash
-                          ? `${r.evidenceOfferSnapshot.fileHash.slice(0, 14)}...`
-                          : 'N/A'}, risk {r.evidenceOfferSnapshot.riskScore ?? '—'}/100
-                      </p>
-                    )}
-                  </div>
-
-                  {r.status === 'PENDING' ? (
-                    <div className="mt-4 space-y-3">
-                      <label htmlFor={`notes-${r.reportId}`} className="sr-only">
-                        Admin notes
-                      </label>
-                      <input
-                        id={`notes-${r.reportId}`}
-                        value={notesById[r.reportId] ?? ''}
-                        onChange={(e) => setNotesById({ ...notesById, [r.reportId]: e.target.value })}
-                        placeholder="Enter moderator verification notes (required)"
-                        className="w-full rounded border border-[#D4CFC4] px-3 py-2 text-sm focus:border-[#1B365D] focus:outline-none"
-                      />
-                      <div className="flex flex-wrap gap-2.5">
-                        <button
-                          type="button"
-                          disabled={busyId === r.reportId}
-                          onClick={() => handleReview(r.reportId, 'APPROVED')}
-                          className="rounded bg-[#9E2A2B] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#7F2122] disabled:opacity-50"
-                        >
-                          {busyId === r.reportId ? 'Processing...' : 'Approve and blacklist'}
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busyId === r.reportId}
-                          onClick={() => handleReview(r.reportId, 'REJECTED')}
-                          className="rounded border border-[#D4CFC4] bg-white px-4 py-2 text-xs font-medium text-[#14171A] transition hover:border-[#1B365D] disabled:opacity-50"
-                        >
-                          Reject report
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    r.adminNotes && (
-                      <p className="mt-3 rounded border border-[#E5E2D9] bg-[#F7F6F2] px-3 py-2 text-xs text-[#14171A]">
-                        Moderator notes: {r.adminNotes}
-                        {r.reviewedAt ? ` (${new Date(r.reviewedAt).toLocaleString()})` : ''}
-                      </p>
-                    )
-                  )}
-                </div>
+                <AdminReportCard
+                  key={r.reportId}
+                  report={r}
+                  notes={notesById[r.reportId] ?? ''}
+                  busy={busyId === r.reportId}
+                  onNotesChange={(reportId, value) =>
+                    setNotesById((prev) => ({ ...prev, [reportId]: value }))
+                  }
+                  onReview={handleReview}
+                />
               ));
             })()}
           </section>

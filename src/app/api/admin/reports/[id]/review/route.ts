@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { NextResponse } from 'next/server';
+import { parseJsonBody } from '@/lib/api-utils';
 import { requireAuth } from '@/lib/auth-server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import {
@@ -9,6 +10,9 @@ import {
 } from '@/lib/risk-engine';
 import { ReviewReportBodySchema } from '@/lib/schemas';
 
+const MAX_BLACKLIST_RESCORE = 500;
+const RESCORE_BATCH_SIZE = 400;
+
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -16,25 +20,13 @@ export async function POST(
   const authResult = await requireAuth(request, ['ADMIN']);
   if (!authResult.ok) return authResult.response;
 
-  let rawBody: unknown;
-  try {
-    rawBody = await request.json();
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
-  }
-
-  const parsed = ReviewReportBodySchema.safeParse(rawBody);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: 'Validation failed', issues: parsed.error.flatten() },
-      { status: 400 },
-    );
-  }
+  const body = await parseJsonBody(request, ReviewReportBodySchema);
+  if (!body.ok) return body.response;
 
   const { id } = await params;
   const db = getAdminDb();
   const reportRef = db.collection('fraudReports').doc(id);
-  const { decision, adminNotes } = parsed.data;
+  const { decision, adminNotes } = body.data;
 
   const txResult = await db.runTransaction(async (tx) => {
     const reportSnap = await tx.get(reportRef);
@@ -144,57 +136,72 @@ export async function POST(
   // Re-score existing offers against the updated blacklist when approved.
   if (decision === 'APPROVED') {
     const [blSnap, offersSnap] = await Promise.all([
-      db.collection('blacklist').get(),
-      db.collection('offers').get(),
+      db
+        .collection('blacklist')
+        .select('companyName', 'normalizedCompany', 'domain')
+        .limit(MAX_BLACKLIST_RESCORE)
+        .get(),
+      db
+        .collection('offers')
+        .select('company', 'hrEmail', 'location', 'hrName', 'redFlags', 'riskScore', 'verdict', 'duplicateStatus')
+        .get(),
     ]);
     const blacklistEntries = blSnap.docs.map((d) => d.data() as BlacklistMatchInput);
-    const updateBatch = db.batch();
-    let updatedCount = 0;
+    const reportRecord = txResult.report as Record<string, unknown>;
+    const targetCompany = String(reportRecord.normalizedCompany ?? '');
+    const targetDomain = typeof reportRecord.hrDomain === 'string' ? reportRecord.hrDomain : '';
 
-    for (const doc of offersSnap.docs) {
-      if (updatedCount >= 400) break;
+    // Filter matching offers first, then batch-read private/compensation and commit in bounded chunks.
+    const matchingDocs = offersSnap.docs.filter((doc) => {
       const o = doc.data();
       const offerCompany = String(o.company ?? '').toLowerCase();
       const offerDomain = typeof o.hrEmail === 'string' ? o.hrEmail.split('@')[1]?.toLowerCase() ?? '' : '';
-      const reportRecord = txResult.report as Record<string, unknown>;
-      const targetCompany = String(reportRecord.normalizedCompany ?? '');
-      const targetDomain = typeof reportRecord.hrDomain === 'string' ? reportRecord.hrDomain : '';
+      return (
+        (Boolean(targetCompany) && offerCompany.includes(targetCompany)) ||
+        (Boolean(targetDomain) && offerDomain === targetDomain)
+      );
+    });
 
-      // Skip unrelated offers to avoid unnecessary private/compensation subcollection reads.
-      const potentiallyMatches =
-        (targetCompany && offerCompany.includes(targetCompany)) ||
-        (targetDomain && offerDomain === targetDomain);
-      if (!potentiallyMatches) continue;
+    for (let start = 0; start < matchingDocs.length; start += RESCORE_BATCH_SIZE) {
+      const chunk = matchingDocs.slice(start, start + RESCORE_BATCH_SIZE);
+      const compRefs = chunk.map((doc) => doc.ref.collection('private').doc('compensation'));
+      const compSnaps = await db.getAll(...compRefs);
+      const updateBatch = db.batch();
+      let updatedCount = 0;
 
-      const compSnap = await doc.ref.collection('private').doc('compensation').get();
-      const ctc = typeof compSnap.data()?.ctc === 'number' ? compSnap.data()!.ctc : 0;
-      const currency = typeof compSnap.data()?.currency === 'string' ? compSnap.data()!.currency : 'USD';
+      for (let i = 0; i < chunk.length; i++) {
+        const doc = chunk[i];
+        const compData = compSnaps[i]?.data();
+        const o = doc.data();
+        const ctc = typeof compData?.ctc === 'number' ? compData.ctc : 0;
+        const currency = typeof compData?.currency === 'string' ? compData.currency : 'USD';
 
-      const rescored = scoreOfferRisk({
-        company: String(o.company ?? ''),
-        ctc,
-        currency,
-        location: (o.location as string | null) ?? null,
-        hrName: (o.hrName as string | null) ?? null,
-        hrEmail: (o.hrEmail as string | null) ?? null,
-        redFlags: Array.isArray(o.redFlags) ? (o.redFlags as string[]) : [],
-        blacklistEntries,
-      });
-
-      if (rescored.riskScore !== o.riskScore || rescored.verdict !== o.verdict) {
-        updateBatch.update(doc.ref, {
-          riskScore: rescored.riskScore,
-          riskLevel: rescored.riskLevel,
-          verdict: rescored.verdict,
-          riskReasons: rescored.riskReasons,
-          status: rescored.riskLevel === 'LOW' && o.duplicateStatus === 'UNIQUE' ? 'VERIFIED' : 'FLAGGED',
+        const rescored = scoreOfferRisk({
+          company: String(o.company ?? ''),
+          ctc,
+          currency,
+          location: (o.location as string | null) ?? null,
+          hrName: (o.hrName as string | null) ?? null,
+          hrEmail: (o.hrEmail as string | null) ?? null,
+          redFlags: Array.isArray(o.redFlags) ? (o.redFlags as string[]) : [],
+          blacklistEntries,
         });
-        updatedCount++;
-      }
-    }
 
-    if (updatedCount > 0) {
-      await updateBatch.commit();
+        if (rescored.riskScore !== o.riskScore || rescored.verdict !== o.verdict) {
+          updateBatch.update(doc.ref, {
+            riskScore: rescored.riskScore,
+            riskLevel: rescored.riskLevel,
+            verdict: rescored.verdict,
+            riskReasons: rescored.riskReasons,
+            status: rescored.riskLevel === 'LOW' && o.duplicateStatus === 'UNIQUE' ? 'VERIFIED' : 'FLAGGED',
+          });
+          updatedCount++;
+        }
+      }
+
+      if (updatedCount > 0) {
+        await updateBatch.commit();
+      }
     }
   }
 

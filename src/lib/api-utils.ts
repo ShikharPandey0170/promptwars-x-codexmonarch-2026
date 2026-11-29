@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
-import type { ZodType } from 'zod';
+import type { z } from 'zod';
 
-export async function parseJsonBody<T>(
+export async function parseJsonBody<TSchema extends z.ZodTypeAny>(
   request: Request,
-  schema: ZodType<T>,
-): Promise<{ ok: true; data: T } | { ok: false; response: NextResponse }> {
+  schema: TSchema,
+): Promise<{ ok: true; data: z.infer<TSchema> } | { ok: false; response: NextResponse }> {
   let rawBody: unknown;
   try {
     rawBody = await request.json();
@@ -27,4 +27,12 @@ export async function parseJsonBody<T>(
   }
 
   return { ok: true, data: parsed.data };
+}
+
+/** Sorts Firestore records descending by an ISO timestamp field (default: `createdAt`). */
+export function sortByIsoDesc<T extends Record<string, unknown>>(
+  items: T[],
+  field: keyof T = 'createdAt' as keyof T,
+): T[] {
+  return items.sort((a, b) => String(b[field] ?? '').localeCompare(String(a[field] ?? '')));
 }

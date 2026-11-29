@@ -56,26 +56,31 @@ export default function DashboardPage() {
 
   useEffect(() => {
     let generation = 0;
+    let controller: AbortController | null = null;
     const unsub = onAuthStateChanged(getClientAuth(), async (user) => {
+      controller?.abort();
       const currentGen = ++generation;
       if (!user) {
         router.replace('/');
         return;
       }
 
+      controller = new AbortController();
+      const { signal } = controller;
       setError(null);
       setProfile(null);
       setLoading(true);
 
       try {
         const token = await user.getIdToken();
+        if (signal.aborted) return;
         const headers = { Authorization: `Bearer ${token}` };
         const [meRes, offersRes, reportsRes, logsRes, blRes] = await Promise.all([
-          fetch('/api/auth/me', { headers }),
-          fetch('/api/offers', { headers }),
-          fetch('/api/reports', { headers }),
-          fetch('/api/audit-logs', { headers }),
-          fetch('/api/blacklist'),
+          fetch('/api/auth/me', { headers, signal }),
+          fetch('/api/offers', { headers, signal }),
+          fetch('/api/reports', { headers, signal }),
+          fetch('/api/audit-logs', { headers, signal }),
+          fetch('/api/blacklist', { signal }),
         ]);
 
         if (!meRes.ok) {
@@ -83,13 +88,15 @@ export default function DashboardPage() {
           throw new Error(body.error || 'Failed to load profile');
         }
 
-        const meData = await meRes.json();
-        const offersData = offersRes.ok ? await offersRes.json() : { offers: [] };
-        const reportsData = reportsRes.ok ? await reportsRes.json() : { reports: [] };
-        const logsData = logsRes.ok ? await logsRes.json() : { logs: [] };
-        const blData = blRes.ok ? await blRes.json() : { entries: [] };
+        const [meData, offersData, reportsData, logsData, blData] = await Promise.all([
+          meRes.json(),
+          offersRes.ok ? offersRes.json() : Promise.resolve({ offers: [] }),
+          reportsRes.ok ? reportsRes.json() : Promise.resolve({ reports: [] }),
+          logsRes.ok ? logsRes.json() : Promise.resolve({ logs: [] }),
+          blRes.ok ? blRes.json() : Promise.resolve({ entries: [] }),
+        ]);
 
-        if (currentGen !== generation) return;
+        if (currentGen !== generation || signal.aborted) return;
 
         const offerList: OfferSummary[] = Array.isArray(offersData.offers) ? offersData.offers : [];
         const reportList = Array.isArray(reportsData.reports) ? reportsData.reports : [];
@@ -104,16 +111,17 @@ export default function DashboardPage() {
         setRecentLogs(logList.slice(0, 6));
         setWatchlist(blList.slice(0, 4));
       } catch (err) {
-        if (currentGen === generation) {
+        if (currentGen === generation && !signal.aborted) {
           setError(err instanceof Error ? err.message : 'Unable to load dashboard');
         }
       } finally {
-        if (currentGen === generation) setLoading(false);
+        if (currentGen === generation && !signal.aborted) setLoading(false);
       }
     });
 
     return () => {
       generation++;
+      controller?.abort();
       unsub();
     };
   }, [router]);

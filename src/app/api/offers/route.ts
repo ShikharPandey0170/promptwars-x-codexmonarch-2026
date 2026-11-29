@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { parseJsonBody, sortByIsoDesc } from '@/lib/api-utils';
 import { requireAuth } from '@/lib/auth-server';
 import { getAdminDb } from '@/lib/firebase-admin';
 import {
@@ -7,6 +8,8 @@ import {
   type BlacklistMatchInput,
 } from '@/lib/risk-engine';
 import { SaveOfferBodySchema } from '@/lib/schemas';
+
+const MAX_BLACKLIST_SCAN = 500;
 
 export async function GET(request: Request) {
   const authResult = await requireAuth(request, ['CANDIDATE', 'HR', 'ADMIN']);
@@ -17,9 +20,7 @@ export async function GET(request: Request) {
     .where('ownerUid', '==', authResult.uid)
     .get();
 
-  const offers = snap.docs
-    .map((doc) => doc.data())
-    .sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')));
+  const offers = sortByIsoDesc(snap.docs.map((doc) => doc.data()));
 
   return NextResponse.json({ offers });
 }
@@ -28,23 +29,11 @@ export async function POST(request: Request) {
   const authResult = await requireAuth(request, ['CANDIDATE', 'HR']);
   if (!authResult.ok) return authResult.response;
 
-  let rawBody: unknown;
-  try {
-    rawBody = await request.json();
-  } catch {
-    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
-  }
-
-  const parsed = SaveOfferBodySchema.safeParse(rawBody);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: 'Validation failed', issues: parsed.error.flatten() },
-      { status: 400 },
-    );
-  }
+  const body = await parseJsonBody(request, SaveOfferBodySchema);
+  if (!body.ok) return body.response;
 
   const db = getAdminDb();
-  const { ctc, currency, joiningDate, ...publicFields } = parsed.data;
+  const { ctc, currency, joiningDate, ...publicFields } = body.data;
   const fingerprint = computeOfferFingerprint({
     company: publicFields.company,
     role: publicFields.role,
@@ -53,7 +42,11 @@ export async function POST(request: Request) {
     joiningDate,
   });
 
-  const blacklistSnap = await db.collection('blacklist').get();
+  const blacklistSnap = await db
+    .collection('blacklist')
+    .select('companyName', 'normalizedCompany', 'domain')
+    .limit(MAX_BLACKLIST_SCAN)
+    .get();
   const blacklistEntries = blacklistSnap.docs.map((d) => d.data() as BlacklistMatchInput);
   const risk = scoreOfferRisk({
     company: publicFields.company,

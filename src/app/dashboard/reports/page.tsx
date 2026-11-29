@@ -58,10 +58,11 @@ function ReportsContent() {
   const [submitting, setSubmitting] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
-  const loadReports = useCallback(async (u: User) => {
+  const loadReports = useCallback(async (u: User, signal?: AbortSignal) => {
     const token = await u.getIdToken();
     const res = await fetch('/api/reports', {
       headers: { Authorization: `Bearer ${token}` },
+      signal,
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'Failed to load reports');
@@ -70,42 +71,64 @@ function ReportsContent() {
 
   useEffect(() => {
     let generation = 0;
+    let controller: AbortController | null = null;
     const unsub = onAuthStateChanged(getClientAuth(), async (u) => {
+      controller?.abort();
       const currentGen = ++generation;
       if (!u) {
         router.replace('/');
         return;
       }
 
+      controller = new AbortController();
+      const { signal } = controller;
       setUser(u);
       setReports([]);
       setError(null);
       setLoading(true);
 
       try {
-        await loadReports(u);
-        if (prefillOfferId) {
-          const token = await u.getIdToken();
-          const offerRes = await fetch(`/api/offers/${prefillOfferId}`, {
+        const token = await u.getIdToken();
+        if (signal.aborted) return;
+
+        // Run reports list and optional prefill offer lookup in parallel; offer failure must not discard reports.
+        const [reportsRes, offerRes] = await Promise.all([
+          fetch('/api/reports', {
             headers: { Authorization: `Bearer ${token}` },
-          });
-          if (offerRes.ok && currentGen === generation) {
-            const offerData = await offerRes.json();
+            signal,
+          }),
+          prefillOfferId
+            ? fetch(`/api/offers/${prefillOfferId}`, {
+                headers: { Authorization: `Bearer ${token}` },
+                signal,
+              }).catch(() => null)
+            : Promise.resolve(null),
+        ]);
+
+        const reportsData = await reportsRes.json().catch(() => ({}));
+        if (!reportsRes.ok) throw new Error(reportsData.error || 'Failed to load reports');
+        if (currentGen !== generation || signal.aborted) return;
+
+        setReports(reportsData.reports ?? []);
+        if (offerRes?.ok) {
+          const offerData = await offerRes.json().catch(() => ({}));
+          if (currentGen === generation && !signal.aborted) {
             if (offerData.offer?.company) setCompanyName(offerData.offer.company);
             if (offerData.offer?.hrEmail) setHrEmail(offerData.offer.hrEmail);
           }
         }
       } catch (err) {
-        if (currentGen === generation) {
+        if (currentGen === generation && !signal.aborted) {
           setError(err instanceof Error ? err.message : 'Unable to load reports');
         }
       } finally {
-        if (currentGen === generation) setLoading(false);
+        if (currentGen === generation && !signal.aborted) setLoading(false);
       }
     });
 
     return () => {
       generation++;
+      controller?.abort();
       unsub();
     };
   }, [router, prefillOfferId, loadReports]);

@@ -1,3 +1,5 @@
+const PRUNE_THRESHOLD = 500;
+const MAX_WINDOWS = 1000;
 const windows = new Map<string, number[]>();
 
 export function checkRateLimit(
@@ -8,7 +10,7 @@ export function checkRateLimit(
   const now = Date.now();
   const cutoff = now - windowMs;
 
-  if (windows.size > 500) {
+  if (windows.size > PRUNE_THRESHOLD) {
     for (const [k, timestamps] of windows) {
       if (timestamps.every((ts) => ts <= cutoff)) {
         windows.delete(k);
@@ -16,16 +18,24 @@ export function checkRateLimit(
     }
   }
 
-  const recent = (windows.get(key) ?? []).filter((ts) => ts > cutoff);
+  const existing = windows.get(key);
+  if (!existing && windows.size >= MAX_WINDOWS) {
+    // Fail closed when all MAX_WINDOWS slots hold live in-window history so active keys are never evicted.
+    return { allowed: false, retryAfterSec: 1 };
+  }
+
+  const recent = (existing ?? []).filter((ts) => ts > cutoff);
 
   if (recent.length >= maxRequests) {
     const oldest = recent[0];
     const retryAfterSec = Math.max(1, Math.ceil((oldest + windowMs - now) / 1000));
+    windows.delete(key);
     windows.set(key, recent);
     return { allowed: false, retryAfterSec };
   }
 
   recent.push(now);
+  windows.delete(key);
   windows.set(key, recent);
   return { allowed: true, retryAfterSec: 0 };
 }
