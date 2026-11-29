@@ -32,6 +32,41 @@ const EMPTY_FORM: FormState = {
   redFlags: [],
 };
 
+function buildSamplePdf(fileName: string, lines: string[]): File {
+  const escaped = lines.map((l) => l.replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)'));
+  const streamBody = [
+    'BT',
+    '/F1 11 Tf',
+    '40 740 Td',
+    '16 TL',
+    ...escaped.map((line, i) => (i === 0 ? `(${line}) Tj` : `T* (${line}) Tj`)),
+    'ET',
+  ].join('\n');
+
+  const objs = [
+    '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
+    '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
+    '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n',
+    `4 0 obj\n<< /Length ${streamBody.length} >>\nstream\n${streamBody}\nendstream\nendobj\n`,
+    '5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n',
+  ];
+
+  let pdf = '%PDF-1.4\n';
+  const offsets: number[] = [0];
+  for (const obj of objs) {
+    offsets.push(pdf.length);
+    pdf += obj;
+  }
+  const xrefStart = pdf.length;
+  pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+  for (let i = 1; i <= objs.length; i++) {
+    pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+  }
+  pdf += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xrefStart}\n%%EOF\n`;
+
+  return new File([pdf], fileName, { type: 'application/pdf' });
+}
+
 export default function UploadOfferPage() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
@@ -97,8 +132,8 @@ export default function UploadOfferPage() {
     resetDraft();
   }
 
-  async function handleExtract() {
-    if (!file || !user) return;
+  async function runExtractionFor(targetFile: File) {
+    if (!user) return;
     const gen = ++draftGenRef.current;
     setError(null);
     setExtracting(true);
@@ -106,7 +141,7 @@ export default function UploadOfferPage() {
     try {
       const token = await user.getIdToken();
       const body = new FormData();
-      body.append('file', file);
+      body.append('file', targetFile);
 
       const res = await fetch('/api/offers/extract', {
         method: 'POST',
@@ -119,8 +154,8 @@ export default function UploadOfferPage() {
 
       if (data.fileHash) setFileHash(data.fileHash);
       setFileMeta({
-        fileName: data.fileName ?? file.name,
-        mimeType: data.mimeType ?? file.type,
+        fileName: data.fileName ?? targetFile.name,
+        mimeType: data.mimeType ?? targetFile.type,
       });
 
       if (!res.ok) {
@@ -151,6 +186,37 @@ export default function UploadOfferPage() {
         setExtracting(false);
       }
     }
+  }
+
+  async function handleExtract() {
+    if (!file) return;
+    await runExtractionFor(file);
+  }
+
+  async function handleSampleTest(kind: 'genuine' | 'scam') {
+    const sample =
+      kind === 'genuine'
+        ? buildSamplePdf('stripe-sample-offer.pdf', [
+            'OFFER OF EMPLOYMENT - STRIPE INC.',
+            'Candidate: Aarav Mehta',
+            'Role: Software Engineer',
+            'Location: Bengaluru / Remote',
+            'Annual Compensation (CTC): 145000 USD',
+            'Joining Date: 2026-07-01',
+            'HR Contact: Priya Nair (priya.nair@stripe.com)',
+          ])
+        : buildSamplePdf('apex-scam-sample-offer.pdf', [
+            'URGENT OFFER LETTER - APEX GLOBAL SOLUTIONS',
+            'Candidate: Aarav Mehta',
+            'Role: Cloud Associate',
+            'Location: Mumbai',
+            'Annual Compensation (CTC): 2400000 INR',
+            'Joining Date: 2026-06-15',
+            'HR Contact: Rahul Sharma (hr.apex.careers@gmail.com)',
+            'IMPORTANT: You must pay INR 4500 refundable laptop security deposit via UPI within 24 hours.',
+          ]);
+    selectFile(sample);
+    await runExtractionFor(sample);
   }
 
   async function handleSave(e: React.FormEvent) {
@@ -265,6 +331,30 @@ export default function UploadOfferPage() {
           {error}
         </div>
       )}
+
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#E5E2D9] bg-white px-4 py-3">
+        <span className="text-xs font-medium text-[#4A5056]">
+          Judge quick test (synthesizes an in-memory PDF and runs live extraction):
+        </span>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={extracting}
+            onClick={() => handleSampleTest('genuine')}
+            className="rounded border border-[#16423C]/40 bg-[#16423C]/10 px-3 py-1.5 text-xs font-medium text-[#16423C] transition hover:bg-[#16423C]/20 disabled:opacity-50"
+          >
+            Test with sample genuine offer
+          </button>
+          <button
+            type="button"
+            disabled={extracting}
+            onClick={() => handleSampleTest('scam')}
+            className="rounded border border-[#9E2A2B]/40 bg-[#9E2A2B]/10 px-3 py-1.5 text-xs font-medium text-[#9E2A2B] transition hover:bg-[#9E2A2B]/20 disabled:opacity-50"
+          >
+            Test with sample scam offer
+          </button>
+        </div>
+      </div>
 
       <section
         onDragOver={(e) => {

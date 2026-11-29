@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
@@ -10,8 +10,14 @@ import {
 } from 'firebase/auth';
 import { getClientAuth } from '@/lib/firebase-client';
 
-export default function HomePage() {
+function HomeContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const rawRedirect = searchParams.get('redirect') ?? '';
+  const safeRedirect =
+    rawRedirect.startsWith('/dashboard') && !rawRedirect.startsWith('//')
+      ? rawRedirect
+      : '/dashboard';
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [sampleMode, setSampleMode] = useState<'genuine' | 'flagged'>('genuine');
   const [email, setEmail] = useState('');
@@ -31,7 +37,7 @@ export default function HomePage() {
       const auth = getClientAuth();
       if (mode === 'signin') {
         await signInWithEmailAndPassword(auth, email, password);
-        router.push('/dashboard');
+        router.push(safeRedirect);
         return;
       }
 
@@ -70,7 +76,7 @@ export default function HomePage() {
       }
 
       await cred.user.getIdToken(true);
-      router.push('/dashboard');
+      router.push(safeRedirect);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Authentication failed');
     } finally {
@@ -381,5 +387,13 @@ export default function HomePage() {
         </div>
       </main>
     </div>
+  );
+}
+
+export default function HomePage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-[#F7F6F2]" />}>
+      <HomeContent />
+    </Suspense>
   );
 }

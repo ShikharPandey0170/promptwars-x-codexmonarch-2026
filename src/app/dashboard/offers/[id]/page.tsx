@@ -245,11 +245,18 @@ export default function OfferDetailPage() {
 
   return (
     <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 text-xs print:hidden">
         <Link href="/dashboard/offers" className="font-medium text-[#1B365D] underline underline-offset-4">
           Back to offer ledger
         </Link>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="rounded border border-[#D4CFC4] bg-white px-3 py-1 font-medium text-[#14171A] hover:border-[#1B365D]"
+          >
+            Print / Save certificate PDF
+          </button>
           <Link
             href={`/dashboard/reports?offerId=${offer.offerId}`}
             className="rounded border border-[#9E2A2B]/40 bg-[#9E2A2B]/5 px-3 py-1 font-medium text-[#9E2A2B] hover:bg-[#9E2A2B]/10"
@@ -424,7 +431,7 @@ export default function OfferDetailPage() {
       </article>
 
       {isOwner && (
-        <section className="mt-8 rounded-md border border-[#E5E2D9] bg-white p-6">
+        <section className="mt-8 rounded-md border border-[#E5E2D9] bg-white p-6 print:hidden">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-serif text-lg font-semibold text-[#14171A]">
@@ -546,7 +553,7 @@ export default function OfferDetailPage() {
       )}
 
       {isOwner && auditLogs.length > 0 && (
-        <section className="mt-6 rounded-md border border-[#E5E2D9] bg-white p-6">
+        <section className="mt-6 rounded-md border border-[#E5E2D9] bg-white p-6 print:hidden">
           <h2 className="font-serif text-lg font-semibold text-[#14171A]">Offer audit timeline</h2>
           <ul className="mt-3 divide-y divide-[#E5E2D9] text-sm">
             {auditLogs.map((log) => (

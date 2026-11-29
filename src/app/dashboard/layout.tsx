@@ -18,7 +18,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     const unsub = onAuthStateChanged(getClientAuth(), async (user) => {
       const currentGen = ++generation;
       if (!user) {
-        router.replace('/');
+        const nextUrl =
+          pathname && pathname !== '/dashboard'
+            ? `/?redirect=${encodeURIComponent(pathname)}`
+            : '/';
+        router.replace(nextUrl);
         return;
       }
 
@@ -39,7 +43,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       generation++;
       unsub();
     };
-  }, [router]);
+  }, [router, pathname]);
 
   useEffect(() => {
     setMobileOpen(false);
@@ -62,7 +66,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   return (
     <div className="min-h-screen bg-[#F7F6F2]">
-      <header className="sticky top-0 z-30 border-b border-[#E5E2D9] bg-white">
+      <header className="sticky top-0 z-30 border-b border-[#E5E2D9] bg-white print:hidden">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-6">
             <Link

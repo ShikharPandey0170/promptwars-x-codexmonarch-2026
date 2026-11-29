@@ -41,47 +41,65 @@ const RESPONSE_SCHEMA = {
   ],
 };
 
+export class GeminiApiError extends Error {
+  readonly status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
+
 export async function extractOfferWithGemini(
   fileBytes: Buffer,
   mimeType: string,
 ): Promise<ExtractedOffer> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    throw new Error('GEMINI_API_KEY is not configured');
+    throw new GeminiApiError('GEMINI_API_KEY is not configured', 503);
   }
 
-  const res = await fetch(GEMINI_ENDPOINT, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': apiKey,
-    },
-    signal: AbortSignal.timeout(25_000),
-    body: JSON.stringify({
-      contents: [
-        {
-          parts: [
-            { text: EXTRACTION_PROMPT },
-            {
-              inlineData: {
-                mimeType,
-                data: fileBytes.toString('base64'),
-              },
-            },
-          ],
-        },
-      ],
-      generationConfig: {
-        temperature: 0,
-        responseMimeType: 'application/json',
-        responseSchema: RESPONSE_SCHEMA,
+  let res: Response;
+  try {
+    res = await fetch(GEMINI_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
       },
-    }),
-  });
+      signal: AbortSignal.timeout(25_000),
+      body: JSON.stringify({
+        contents: [
+          {
+            parts: [
+              { text: EXTRACTION_PROMPT },
+              {
+                inlineData: {
+                  mimeType,
+                  data: fileBytes.toString('base64'),
+                },
+              },
+            ],
+          },
+        ],
+        generationConfig: {
+          temperature: 0,
+          responseMimeType: 'application/json',
+          responseSchema: RESPONSE_SCHEMA,
+        },
+      }),
+    });
+  } catch (err) {
+    const isTimeout = err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
+    throw new GeminiApiError(
+      isTimeout ? 'Gemini extraction timed out' : 'Failed to reach Gemini API',
+      503,
+    );
+  }
 
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
-    throw new Error(`Gemini API error (${res.status}): ${errText.slice(0, 200)}`);
+    const mappedStatus = res.status === 429 ? 429 : res.status === 503 ? 503 : 502;
+    throw new GeminiApiError(`Gemini API error (${res.status}): ${errText.slice(0, 200)}`, mappedStatus);
   }
 
   const data = await res.json();

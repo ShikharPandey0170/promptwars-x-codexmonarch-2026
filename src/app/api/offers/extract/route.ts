@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { requireAuth } from '@/lib/auth-server';
-import { extractOfferWithGemini } from '@/lib/gemini';
+import { extractOfferWithGemini, GeminiApiError } from '@/lib/gemini';
 import { checkRateLimit } from '@/lib/rate-limit';
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -112,6 +112,7 @@ export async function POST(request: Request) {
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'AI extraction failed';
+    const status = err instanceof GeminiApiError ? err.status : 502;
     return NextResponse.json(
       {
         error: `${message}. You can enter the offer details manually below.`,
@@ -119,7 +120,7 @@ export async function POST(request: Request) {
         fileName: file.name,
         mimeType: file.type,
       },
-      { status: 502 },
+      { status },
     );
   }
 }
